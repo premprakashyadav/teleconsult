@@ -1,0 +1,16 @@
+# DEV ONLY
+services:
+  db:
+    image: postgres:16-alpine
+    environment: {POSTGRES_USER: hub, POSTGRES_PASSWORD: hub, POSTGRES_DB: hub}
+    volumes: ["./db:/docker-entrypoint-initdb.d:ro"]
+    healthcheck: {test: ["CMD-SHELL","pg_isready -h 127.0.0.1 -U hub"], interval: 3s, retries: 20}
+  livekit:
+    image: livekit/livekit-server
+    command: --dev --bind 0.0.0.0
+    ports: ["7880:7880","7881:7881","7882:7882/udp"]
+  api:
+    build: .
+    env_file: .env
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on: {db: {condition: service_healthy}}

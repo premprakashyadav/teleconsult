@@ -1,0 +1,22 @@
+initialize:
+  - run: |
+      npm install
+      cd apps/web && npm install
+      cd ../.. && cd packages/shared && npm install
+      cd ../.. && cd server && npm install
+maintenance:
+  - run: |
+      cd apps/web && npm run build
+knowledge:
+  - name: lint
+    contents: |
+      cd apps/web && npm run lint
+  - name: test
+    contents: |
+      cd apps/web && npm run test
+  - name: startup
+    contents: |
+      cd apps/web && npm run start
+  - name: server
+    contents: |
+      cd server && npm run server:dev

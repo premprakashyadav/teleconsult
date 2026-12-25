@@ -1,0 +1,8 @@
+{
+  "name": "Teleconsult Hub",
+  "integrations": {
+    "capacitor": {}
+  },
+  "type": "angular",
+  "id": "com.teleconsult.hub"
+}

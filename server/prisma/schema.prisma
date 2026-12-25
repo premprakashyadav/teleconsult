@@ -1,0 +1,192 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  DOCTOR
+  CLINIC
+  PATIENT
+  ADMIN
+}
+
+enum ConsultationStatus {
+  PENDING
+  ACCEPTED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum ConsultationType {
+  INITIAL
+  FOLLOWUP
+}
+
+enum TransactionStatus {
+  HELD
+  RELEASED
+  REFUNDED
+}
+
+enum PayoutAccountType {
+  UPI
+  SAVINGS
+  CURRENT
+}
+
+model User {
+  id                String   @id @default(cuid())
+  email             String   @unique
+  passwordHash      String
+  name              String
+  phone             String
+  role              UserRole
+  isVerified        Boolean  @default(false)
+  mfaEnabled        Boolean  @default(false)
+  mfaSecret         String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  // Doctor specific
+  registrationNumber String?
+  yearOfRegistration Int?
+  stateMedicalCouncilCode String?
+  specialization    String?
+  qualifications     String?
+  experience        Int?
+  consultationFeeInitial Int?
+  consultationFeeFollowup Int?
+  isRpacpcVerified  Boolean  @default(false)
+  rpacpcVerifiedAt  DateTime?
+
+  // Clinic specific
+  clinicName        String?
+  clinicAddress     String?
+  walletBalance     Int      @default(0)
+
+  // Relations
+  sentConsultations Consultation[] @relation("ClinicConsultations")
+  receivedConsultations Consultation[] @relation("DoctorConsultations")
+  payoutAccounts    PayoutAccount[]
+  transactions      Transaction[]
+  medicalRecords    MedicalRecord[]
+
+  @@index([email])
+  @@index([role])
+}
+
+model Consultation {
+  id                String   @id @default(cuid())
+  consultationId    String   @unique
+  patientName       String
+  patientAge        Int
+  patientGender     String
+  patientPhone      String
+  symptoms          String
+  medicalHistory    String?
+  type              ConsultationType
+  followupNumber    Int?
+  previousConsultationId String?
+  status            ConsultationStatus @default(PENDING)
+  consultationFee   Int
+  platformFee       Int
+  totalFee          Int
+  attachments       String[]
+  aiExtractedData   Json?
+  
+  clinicId          String
+  clinic            User     @relation("ClinicConsultations", fields: [clinicId], references: [id])
+  
+  doctorId          String?
+  doctor            User?    @relation("DoctorConsultations", fields: [doctorId], references: [id])
+  
+  initiatedAt       DateTime @default(now())
+  acceptedAt        DateTime?
+  startedAt         DateTime?
+  completedAt       DateTime?
+  
+  liveKitRoomName   String?
+  liveKitToken      String?
+
+  transaction       Transaction?
+
+  @@index([clinicId])
+  @@index([doctorId])
+  @@index([status])
+  @@index([consultationId])
+}
+
+model Transaction {
+  id                String   @id @default(cuid())
+  amount            Int
+  status            TransactionStatus @default(HELD)
+  gateway           String
+  gatewayOrderId    String
+  razorpayTransferId String?
+  cashfreeSettlementId String?
+  heldAt            DateTime @default(now())
+  releasedAt        DateTime?
+  refundedAt        DateTime?
+
+  consultationId    String   @unique
+  consultation      Consultation @relation(fields: [consultationId], references: [id])
+  
+  clinicId          String
+  clinic            User     @relation(fields: [clinicId], references: [id])
+
+  @@index([clinicId])
+  @@index([status])
+}
+
+model PayoutAccount {
+  id                String   @id @default(cuid())
+  type              PayoutAccountType
+  upiId             String?
+  accountNumber     String?
+  ifscCode          String?
+  accountHolderName String?
+  beneficiaryName   String
+  isPrimary         Boolean  @default(false)
+  verified          Boolean  @default(false)
+  verifiedAt        DateTime?
+
+  doctorId          String
+  doctor            User     @relation(fields: [doctorId], references: [id])
+
+  @@index([doctorId])
+}
+
+model MedicalRecord {
+  id                String   @id @default(cuid())
+  consultationId    String
+  diagnosis         String
+  prescription      Json?
+  notes             String?
+  attachments       String[]
+  retentionUntil    DateTime
+  
+  patientId         String
+  patient           User     @relation(fields: [patientId], references: [id])
+
+  @@index([patientId])
+  @@index([consultationId])
+}
+
+model AdminAuditLog {
+  id                String   @id @default(cuid())
+  action            String
+  entityType        String
+  entityId          String
+  oldValue          Json?
+  newValue          Json?
+  performedBy       String
+  performedAt       DateTime @default(now())
+
+  @@index([entityType])
+  @@index([performedAt])
+}

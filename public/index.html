@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Teleconsultation Hub</title>
+<meta name="claude:search" content="A clickable telemedicine web app demo with sample data. Visitors can register, sign in, reset a password, book a clinic consultation, pay a mock fee, run a simulated call and write a prescription. Teal and white healthcare design with patient, clinic, doctor and admin views.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#f3f7f6;--card:#fff;--ink:#0d2b2e;--mute:#557073;--line:#d5e3e1;--brand:#08756c;--on:#fff;--warm:#b4461c;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0b1819;--card:#122426;--ink:#e6f2f0;--mute:#9db7b6;--line:#264043;--brand:#4fd1c0;--on:#05201d;--warm:#ff9d70}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0b1819;--card:#122426;--ink:#e6f2f0;--mute:#9db7b6;--line:#264043;--brand:#4fd1c0;--on:#05201d;--warm:#ff9d70}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Albert Sans",system-ui,sans-serif}
+header,main,footer{max-width:1040px;margin:auto;padding:16px}
+nav{display:flex;flex-wrap:wrap;gap:16px;align-items:center}nav b{margin-right:auto;font-size:20px;font-weight:800}
+a{color:var(--brand);font-weight:500;text-decoration:none}
+h1{font-size:clamp(30px,6vw,54px);line-height:1.08;letter-spacing:-.025em;margin:24px 0 12px}h2{margin:8px 0}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));align-items:start}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;margin-bottom:16px}
+.narrow{max-width:420px;margin:24px auto}
+label{display:block;font-size:14px;color:var(--mute);margin:10px 0}
+input,select,textarea{display:block;width:100%;font:inherit;padding:11px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+button,.btn{display:inline-block;font:700 15px inherit;font-family:inherit;padding:11px 18px;border:0;border-radius:10px;background:var(--brand);color:var(--on);cursor:pointer;margin:6px 6px 0 0}
+:focus-visible{outline:3px solid var(--warm);outline-offset:2px}
+.mute{color:var(--mute)}.warm{color:var(--warm);font-weight:700}
+.vitals{display:grid;grid-template-columns:1fr 1fr;gap:12px}.vitals b{display:block;font-size:30px;font-variant-numeric:tabular-nums}
+.video video{width:100%}.video{aspect-ratio:16/9;border-radius:12px;background:#092124;color:#e6f2f0;display:grid;place-items:center;text-align:center}
+.row{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;border-top:1px solid var(--line);padding:12px 0}
+@media print{header,footer,button,.noprint{display:none}}
+</style>
+</head>
+<body>
+<header><nav id="nav"></nav></header>
+<main id="view"></main>
+<footer class="mute">In an emergency, go to the nearest hospital.</footer>
+<script src="https://cdn.jsdelivr.net/npm/livekit-client@2.5.7/dist/livekit-client.umd.min.js"></script>
+<script src="config.js"></script><script src="native.js"></script>
+<script>
+let S=JSON.parse(localStorage.getItem('hub')||'null'),C={},list=[],orders=[],docs=[],wait=[],sel,room;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+async function api(path,body){
+ const r=await fetch(API_BASE+'/'+path,{method:body?'POST':'GET',headers:{'content-type':'application/json',...(S&&{authorization:'Bearer '+S.token})},body:body&&JSON.stringify(body)});
+ const d=await r.json().catch(()=>({}));
+ if(r.status===401&&S){S=null;localStorage.removeItem('hub');go('login')}
+ if(!r.ok)throw Error(d.message||'Request failed');return d}
+const field=(n,l,t='text')=>`<label>${l}<input name="${n}" type="${t}"></label>`;
+const pick=(n,l,o)=>`<label>${l}<select name="${n}">${o.map(([v,t])=>`<option value="${esc(v)}">${esc(t)}</option>`).join('')}</select></label>`;
+const btn=(a,t,x='')=>`<button data-do="${a}" data-arg="${x}">${t}</button>`;
+const box=(h,b)=>`<div class="card narrow form"><h2>${h}</h2>${b}<p class="warm" role="alert"></p></div>`;
+const cards=a=>`<div class="grid">${a.map(([h,p])=>`<div class="card"><h2>${h}</h2><p class="mute">${p}</p></div>`).join('')}</div>`;
+const sv=[['Assisted e-clinic','A health worker records your readings and joins the call.'],['Video consultation','See a doctor from home.'],['E-prescription','A clear prescription to keep or print.']];
+const code=()=>field('code','Code sent to your mobile')+btn('otp','Send code');
+const pages={
+home:()=>`<h1>A city doctor, at your village clinic</h1><p class="mute">Walk in, get your readings taken and see a doctor on video.</p><a class="btn" href="#register">Create account</a>${cards(sv)}`,
+about:()=>`<h1>Care closer to home</h1><p>We connect rural and semi-urban patients with doctors through local clinics.</p>`,
+services:()=>`<h1>Services</h1>${cards(sv)}`,
+contact:()=>`<h1>Contact us</h1><p>Add your support phone, email and address here.</p>`,
+login:()=>box('Sign in',field('phone','Mobile number','tel')+field('password','Password','password')+btn('login','Sign in')+'<p><a href="#forgot">Forgot password?</a> · <a href="#register">Register</a></p>'),
+register:()=>box('Create account',pick('role','I am a',[['patient','Patient'],['mitra','Clinic partner'],['doctor','Doctor']])+field('name','Full name')+field('phone','Mobile number','tel')+field('regNo','Registration number (doctor or clinic)')+field('password','Password, 8+ characters','password')+code()+btn('register','Register')),
+forgot:()=>box('Reset password',field('phone','Registered mobile','tel')+code()+field('password','New password','password')+btn('reset','Save password')),
+call:()=>{const v=list.find(a=>a.id===sel);if(!v)return pages.app();return `<h1>${esc(v.patient)}</h1><div class="grid"><div class="video" id="media"></div><div class="card form"><p>${esc(v.complaint)}</p><p class="mute">${Object.entries(v.vitals||{}).filter(x=>x[1]).map(([k,x])=>esc(k+': '+x)).join(', ')}</p>${S.role==='doctor'?field('diagnosis','Diagnosis')+'<label>Medicines and dosage<textarea name="medicines" rows="4"></textarea></label>'+field('advice','Advice')+btn('sign','Sign and complete'):''}${btn('leave','Leave call')}<p class="warm"></p></div></div>`},
+rx:()=>{const v=list.find(a=>a.id===sel);if(!v)return pages.app();return `<div class="card"><h2>Prescription</h2><p>Patient: ${esc(v.patient)}<br>Doctor: ${esc(v.doctor)}</p><p><b>Diagnosis</b><br>${esc(v.diagnosis)}</p><p style="white-space:pre-line"><b>Medicines</b>\n${esc(v.medicines)}</p><p>${esc(v.advice)}</p>${window.isNative?'':btn('print','Print')}</div>${['patient','mitra'].includes(S.role)?`<div class="card form"><h2>Order</h2>${pick('kind','Type',[['pharmacy','Medicines'],['lab','Lab test']])}<label>Items<textarea name="items">${esc(v.medicines)}</textarea></label>${field('pincode','PIN code')}${btn('order','Place order',v.id)}<p class="warm"></p></div>`:''}`},
+app:()=>{if(!S)return pages.login();let top='';
+ if(S.role==='admin')top=`<div class="card"><h2>Approvals</h2>${wait.map(u=>`<div class="row form"><span>${esc(u.name)}, ${esc(u.role)}, ${esc(u.reg_no)}</span>${field('account','Razorpay account id')}${btn('approve','Verify and approve',u.id)}<p class="warm"></p></div>`).join('')||'<p class="mute">Nothing waiting.</p>'}</div>`;
+ if(S.role==='mitra'||S.role==='patient')top=`<div class="card form"><h2>New consultation</h2><div class="grid">${S.role==='mitra'?field('name','Patient name')+field('phone','Patient mobile','tel'):''}${pick('doctorId','Doctor',docs.map(d=>[d.id,d.name+' – ₹'+d.fee_paise/100]))}${field('complaint','Main complaint')}${S.role==='mitra'?field('bp','Blood pressure')+field('pulse','Pulse')+field('spo2','SpO2 %'):''}</div><label><input type="checkbox" name="consent" style="display:inline;width:auto"> Patient consents to a teleconsultation</label>${S.role==='mitra'?btn('device','Read BP monitor','bp')+btn('device','Read pulse','pulse'):''}${btn('book','Book')}<p class="warm"></p></div>`;
+ const earned=list.reduce((n,a)=>n+Number(a.earned||0),0);
+ const n=queue().length;
+ if(S.role==='patient')top+=`<div class="card form">${field('abha','ABHA number')}${btn('abha','Link ABHA')}<p class="warm"></p></div>`;
+ if(S.role==='admin')top+=`<div class="card form"><h2>Add partner</h2>${pick('kind','Type',[['pharmacy','Pharmacy'],['lab','Lab']])}${field('name','Name')}${field('phone','Phone')}${field('pincode','PIN code')}${btn('partner','Add')}<p class="warm"></p></div>`;
+ top+=orders.length?`<div class="card form"><h2>Orders</h2>${orders.map(o=>`<div class="row"><span>${esc(o.partner)}: ${esc(o.items)} (${o.status})</span>${S.role==='admin'&&o.status!=='done'?btn('advance','Next status',o.id):''}</div>`).join('')}</div>`:'';
+ if(n)top=`<p class="warm">${n} booking(s) saved on this device, waiting to sync.</p>`+top;
+ return `<h1>Hello, ${esc(S.name)}</h1>${earned?`<p>Earnings released: <b>₹${earned/100}</b></p>`:''}${top}<div class="card form"><h2>Consultations</h2>${list.map(a=>`<div class="row"><span><b>${esc(a.patient)}</b><br><span class="mute">${esc(a.doctor)} · ${esc(a.complaint)} · ${a.status}</span></span><span>${a.status==='booked'&&['patient','mitra'].includes(S.role)?btn('pay','Pay ₹'+a.amount_paise/100,a.id):''}${['paid','live'].includes(a.status)&&S.role!=='admin'?btn('join','Join call',a.id):''}${a.status==='live'&&a.diagnosis&&S.role==='doctor'?btn('finish','Complete',a.id):''}${a.diagnosis?btn('view','Prescription',a.id):''}</span></div>`).join('')||'<p class="mute">None yet.</p>'}<p class="warm"></p></div>`}};
+const go=h=>{if(location.hash==='#'+h)render();else location.hash=h};
+async function render(){
+ const h=location.hash.slice(1);
+ if(S&&['app',''].includes(h))try{await flush();list=await api('appointments');orders=await api('orders');if(S.role==='admin')wait=await api('admin/pending');else docs=await api('doctors');
+  localStorage.setItem('cache'+S.name,JSON.stringify({list,orders,docs}))}catch(e){({list=[],orders=[],docs=[]}=JSON.parse(localStorage.getItem('cache'+S.name)||'{}'))}
+ $('nav').innerHTML='<b>Teleconsultation Hub</b><a href="#home">Home</a><a href="#about">About</a><a href="#services">Services</a><a href="#contact">Contact</a>'+(S?'<a href="#app">Dashboard</a>'+btn('logout','Sign out'):'<a href="#login">Sign in</a>');
+ $('view').innerHTML=(pages[h]||pages.home)();translate();}
+const signedIn=d=>{S=d;localStorage.setItem('hub',JSON.stringify(d));go('app')};
+const queue=()=>JSON.parse(localStorage.getItem('q'+S?.name)||'[]');
+const setQueue=q=>localStorage.setItem('q'+S.name,JSON.stringify(q));
+async function send(j){const patientId=S.role==='mitra'?(await api('patients',{name:j.name,phone:j.phone})).id:undefined;
+ await api('appointments',{...j.body,patientId})}
+let busy=false;
+async function flush(){if(busy)return;busy=true;try{for(const j of queue()){await send(j);setQueue(queue().filter(x=>x.body.clientId!==j.body.clientId))}}finally{busy=false}}
+addEventListener('online',()=>render());
+const leave=()=>{room?.disconnect();room=null};
+const acts={
+ otp:async f=>{await api('auth/otp',{phone:f.phone});return 'Code sent.'},
+ login:async f=>signedIn(await api('auth/login',f)),
+ register:async f=>signedIn(await api('auth/register',f)),
+ reset:async f=>{await api('auth/reset',f);go('login')},
+ logout:()=>{leave();S=null;localStorage.removeItem('hub');go('home')},
+ approve:async(f,id)=>{await api('admin/approve/'+id,f);await render()},
+ book:async f=>{if(!f.consent||!f.complaint||!f.doctorId||(S.role==='mitra'&&(!f.name||!/^[6-9]\d{9}$/.test(f.phone))))throw Error('Enter all details and record consent');
+  const j={name:f.name,phone:f.phone,body:{clientId:crypto.randomUUID(),doctorId:f.doctorId,complaint:f.complaint,consent:true,vitals:{bp:f.bp,pulse:f.pulse,spo2:f.spo2}}};
+  try{await send(j)}catch(e){if(!(e instanceof TypeError))throw e;setQueue([...queue(),j])}await render()},
+ device:async(f,kind,b)=>{if(!window.readDevice)throw Error('Device support is not built');const r=await readDevice(kind);
+  for(const[k,v]of Object.entries(r))b.closest('.form').querySelector(`[name=${k}]`).value=v;return 'Reading added'},
+ abha:async f=>{await api('abha',f);return 'ABHA linked'},
+ partner:async f=>{await api('admin/partners',f);return 'Partner added'},
+ order:async(f,id)=>'Sent to '+(await api('orders',{...f,appointmentId:id})).partner,
+ advance:async(f,id)=>{await api('admin/orders/'+id+'/next',{});await render()},
+ pay:async(f,id)=>{const a=list.find(x=>x.id===id);
+  if(C.dev){await api('dev/pay',{orderId:a.order_id,amountPaise:a.amount_paise});return render()}
+  if(!window.Razorpay)await new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://checkout.razorpay.com/v1/checkout.js';s.onload=ok;s.onerror=no;document.head.append(s)});
+  new Razorpay({key:C.keyId,order_id:a.order_id,name:'Teleconsultation Hub',handler:()=>setTimeout(render,4000)}).open()},
+ join:async(f,id)=>{const t=await api('consultations/'+id+'/token',{});list=await api('appointments');sel=id;history.pushState(null,'','#call');await render();
+  leave();room=new LivekitClient.Room({adaptiveStream:true,dynacast:true});
+  room.on('trackSubscribed',track=>$('media')?.append(track.attach()));
+  await room.connect(t.url,t.token);await room.localParticipant.enableCameraAndMicrophone()},
+ leave:()=>{leave();go('app')},
+ sign:async f=>{await api('consultations/'+sel+'/prescription',f);await api('consultations/'+sel+'/complete',{});leave();go('app')},
+ finish:async(f,id)=>{await api('consultations/'+id+'/complete',{});await render()},
+ view:(f,id)=>{sel=id;go('rx')},
+ print:()=>window.print()};
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-do]');if(!b)return;
+ const form=b.closest('.form'),f={};form?.querySelectorAll('[name]').forEach(i=>f[i.name]=i.type==='checkbox'?i.checked:i.value.trim());
+ b.disabled=true;let m='';try{m=await acts[b.dataset.do](f,b.dataset.arg,b)}catch(x){m=x.message}
+ b.disabled=false;const p=(b.closest('.form')||document).querySelector('.warm');if(p)p.textContent=m||''});
+addEventListener('hashchange',()=>{if(location.hash!=='#call')leave();render()});
+const L={'Home':['होम','मुख्यपृष्ठ'],'About':['हमारे बारे में','आमच्याबद्दल'],'Services':['सेवाएँ','सेवा'],'Contact':['संपर्क','संपर्क'],'Dashboard':['डैशबोर्ड','डॅशबोर्ड'],'Sign in':['साइन इन','साइन इन'],'Sign out':['साइन आउट','साइन आउट'],'Register':['पंजीकरण','नोंदणी'],'Create account':['खाता बनाएँ','खाते तयार करा'],'Mobile number':['मोबाइल नंबर','मोबाइल क्रमांक'],'Password':['पासवर्ड','पासवर्ड'],'Full name':['पूरा नाम','पूर्ण नाव'],'New consultation':['नया परामर्श','नवीन सल्ला'],'Consultations':['परामर्श','सल्लामसलत'],'Doctor':['डॉक्टर','डॉक्टर'],'Main complaint':['मुख्य समस्या','मुख्य तक्रार'],'Book':['बुक करें','बुक करा'],'Join call':['कॉल से जुड़ें','कॉलमध्ये सामील व्हा'],'Prescription':['पर्चा','प्रिस्क्रिप्शन'],'Orders':['ऑर्डर','ऑर्डर']};
+let lang=localStorage.getItem('lang')||'en';
+function translate(){const i={hi:0,mr:1}[lang];if(i!==undefined){const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let t;while(t=w.nextNode()){const k=t.nodeValue.trim();if(L[k]&&!['SCRIPT','TEXTAREA'].includes(t.parentNode.tagName))t.nodeValue=L[k][i]}}
+ $('nav').insertAdjacentHTML('beforeend',`<select id="lang" aria-label="Language" style="width:auto">${[['en','English'],['hi','हिन्दी'],['mr','मराठी']].map(([v,n])=>`<option value="${v}"${v===lang?' selected':''}>${n}</option>`).join('')}</select>`)}
+document.addEventListener('change',e=>{if(e.target.id==='lang'){lang=e.target.value;localStorage.setItem('lang',lang);render()}});
+api('config').then(c=>{C=c}).catch(()=>{}).finally(render);
+</script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: always
+    environment: {POSTGRES_USER: hub, POSTGRES_PASSWORD: "${DB_PASSWORD}", POSTGRES_DB: hub}
+    volumes: ["pg:/var/lib/postgresql/data", "./db:/docker-entrypoint-initdb.d:ro"]
+    healthcheck: {test: ["CMD-SHELL","pg_isready -h 127.0.0.1 -U hub"], interval: 3s, retries: 20}
+  api:
+    build: .
+    restart: always
+    env_file: .env
+    depends_on: {db: {condition: service_healthy}}
+  web:
+    image: caddy:2-alpine
+    restart: always
+    command: caddy reverse-proxy --from ${DOMAIN} --to api:3000
+    ports: ["80:80","443:443"]
+    volumes: ["caddy:/data"]
+volumes: {pg: {}, caddy: {}}
