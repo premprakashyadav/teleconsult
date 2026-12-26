@@ -1,94 +1,113 @@
 import { Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { IonContent, IonHeader, IonToolbar, IonTitle, IonCard, IonCardHeader, IonCardTitle, IonCardContent, IonGrid, IonRow, IonCol, IonLabel, IonText, IonButton, IonIcon } from '@ionic/angular/standalone';
+import { IonContent, IonHeader, IonToolbar, IonTitle, IonButtons, IonButton, IonCard, IonCardContent, IonGrid, IonRow, IonCol, IonIcon, IonText } from '@ionic/angular';
 import { Router } from '@angular/router';
 import { addIcons } from 'ionicons';
-import { wallet, medical, documentText, arrowForward, time, checkmarkCircle } from 'ionicons/icons';
+import { wallet, medical, documentText, arrowForward, time, checkmarkCircle, pulse } from 'ionicons/icons';
 
 @Component({
   selector: 'app-clinic-dashboard',
   standalone: true,
-  imports: [CommonModule, IonContent, IonHeader, IonToolbar, IonTitle, IonCard, IonCardHeader, IonCardTitle, IonCardContent, IonGrid, IonRow, IonCol, IonLabel, IonText, IonButton, IonIcon],
+  imports: [CommonModule, IonContent, IonHeader, IonToolbar, IonTitle, IonButtons, IonButton, IonCard, IonCardContent, IonGrid, IonRow, IonCol, IonIcon, IonText],
   template: `
+    <ion-header collapse="condense">
+      <ion-toolbar>
+        <ion-title>Clinic Dashboard</ion-title>
+        <ion-buttons slot="end">
+          <ion-button (click)="router.navigate(['/clinic/dispatch'])">
+            <ion-icon slot="start" name="medical"></ion-icon>
+            New Consultation
+          </ion-button>
+        </ion-buttons>
+      </ion-toolbar>
+    </ion-header>
     <ion-content [fullscreen]="true">
-      <ion-header collapse="condense">
-        <ion-toolbar>
-          <ion-title>Clinic Dashboard</ion-title>
-        </ion-toolbar>
-      </ion-header>
+      <div class="page-container">
+        <div class="page-header">
+          <h1>Welcome back</h1>
+          <p>Here's what's happening with your clinic today.</p>
+        </div>
 
-      <div class="container">
+        <div class="stat-card-row">
+          <div class="dashboard-stat">
+            <div class="stat-icon-wrap" style="background: rgba(13,148,136,0.12); color: var(--ion-color-primary);">
+              <ion-icon name="wallet"></ion-icon>
+            </div>
+            <div class="stat-body">
+              <div class="stat-value">₹{{ walletBalance.toLocaleString() }}</div>
+              <div class="stat-label">Wallet Balance</div>
+            </div>
+            <ion-button fill="outline" size="small" (click)="router.navigate(['/clinic/wallet'])">Top Up</ion-button>
+          </div>
+          <div class="dashboard-stat">
+            <div class="stat-icon-wrap" style="background: rgba(2,132,199,0.12); color: var(--ion-color-secondary);">
+              <ion-icon name="pulse"></ion-icon>
+            </div>
+            <div class="stat-body">
+              <div class="stat-value">{{ activeConsultations }}</div>
+              <div class="stat-label">Active Consultations</div>
+            </div>
+          </div>
+          <div class="dashboard-stat">
+            <div class="stat-icon-wrap" style="background: rgba(217,119,6,0.12); color: var(--ion-color-warning);">
+              <ion-icon name="time"></ion-icon>
+            </div>
+            <div class="stat-body">
+              <div class="stat-value">3</div>
+              <div class="stat-label">Pending Approvals</div>
+            </div>
+          </div>
+        </div>
+
         <ion-grid>
           <ion-row>
             <ion-col size="12" size-md="6">
-              <ion-card class="wallet-card">
-                <ion-card-header>
-                  <ion-icon name="wallet" size="large" color="primary"></ion-icon>
-                  <ion-card-title>Wallet Balance</ion-card-title>
-                </ion-card-header>
+              <ion-card class="action-card" button (click)="router.navigate(['/clinic/dispatch'])">
                 <ion-card-content>
-                  <ion-label class="balance">₹{{ walletBalance.toLocaleString() }}</ion-label>
-                  <ion-button fill="outline" size="small" (click)="router.navigate(['/clinic/wallet'])">
-                    Top Up
-                  </ion-button>
+                  <div class="action-icon" style="background: rgba(13,148,136,0.12); color: var(--ion-color-primary);">
+                    <ion-icon name="medical"></ion-icon>
+                  </div>
+                  <div class="action-body">
+                    <h3>New Consultation</h3>
+                    <p>Dispatch a consultation to available doctors</p>
+                  </div>
+                  <ion-icon name="arrow-forward" class="action-arrow"></ion-icon>
                 </ion-card-content>
               </ion-card>
             </ion-col>
             <ion-col size="12" size-md="6">
-              <ion-card class="stat-card">
-                <ion-card-header>
-                  <ion-icon name="medical" size="large" color="secondary"></ion-icon>
-                  <ion-card-title>Active Consultations</ion-card-title>
-                </ion-card-header>
+              <ion-card class="action-card" button (click)="router.navigate(['/clinic/history'])">
                 <ion-card-content>
-                  <ion-label class="stat-value">{{ activeConsultations }}</ion-label>
-                  <ion-text color="medium">Currently in progress</ion-text>
+                  <div class="action-icon" style="background: rgba(45,212,191,0.14); color: var(--ion-color-tertiary);">
+                    <ion-icon name="document-text"></ion-icon>
+                  </div>
+                  <div class="action-body">
+                    <h3>Consultation History</h3>
+                    <p>View past consultations and records</p>
+                  </div>
+                  <ion-icon name="arrow-forward" class="action-arrow"></ion-icon>
                 </ion-card-content>
               </ion-card>
             </ion-col>
           </ion-row>
         </ion-grid>
 
-        <h3>Quick Actions</h3>
-        <ion-grid>
-          <ion-row>
-            <ion-col size="12" size-md="6">
-              <ion-card button (click)="router.navigate(['/clinic/dispatch'])">
-                <ion-card-header>
-                  <ion-icon name="medical" size="large" color="primary"></ion-icon>
-                  <ion-card-title>New Consultation</ion-card-title>
-                </ion-card-header>
-                <ion-card-content>
-                  <p>Dispatch a new consultation to available doctors</p>
-                  <ion-icon name="arrow-forward" slot="end"></ion-icon>
-                </ion-card-content>
-              </ion-card>
-            </ion-col>
-            <ion-col size="12" size-md="6">
-              <ion-card button (click)="router.navigate(['/clinic/history'])">
-                <ion-card-header>
-                  <ion-icon name="document-text" size="large" color="tertiary"></ion-icon>
-                  <ion-card-title>Consultation History</ion-card-title>
-                </ion-card-header>
-                <ion-card-content>
-                  <p>View past consultations and records</p>
-                  <ion-icon name="arrow-forward" slot="end"></ion-icon>
-                </ion-card-content>
-              </ion-card>
-            </ion-col>
-          </ion-row>
-        </ion-grid>
-
-        <h3>Recent Activity</h3>
+        <h3 class="section-title">Recent Activity</h3>
         <ion-card>
           <ion-card-content>
-            <div class="activity-item" *ngFor="let activity of recentActivities">
-              <ion-icon [name]="activity.icon" [color]="activity.color"></ion-icon>
-              <div class="activity-details">
-                <h4>{{ activity.title }}</h4>
-                <p>{{ activity.description }}</p>
+            <div class="activity-item list-item-card" *ngFor="let activity of recentActivities">
+              <div class="item-icon" [style.background]="activity.tintBg" [style.color]="activity.tintColor">
+                <ion-icon [name]="activity.icon"></ion-icon>
               </div>
-              <ion-text color="medium">{{ activity.time }}</ion-text>
+              <div class="item-body">
+                <div class="item-title">{{ activity.title }}</div>
+                <div class="item-subtitle">{{ activity.description }}</div>
+              </div>
+              <ion-text color="medium" class="activity-time">{{ activity.time }}</ion-text>
+            </div>
+            <div class="empty-state" *ngIf="!recentActivities.length">
+              <ion-icon name="checkmark-circle"></ion-icon>
+              <p>No recent activity</p>
             </div>
           </ion-card-content>
         </ion-card>
@@ -96,53 +115,61 @@ import { wallet, medical, documentText, arrowForward, time, checkmarkCircle } fr
     </ion-content>
   `,
   styles: [`
-    .container {
-      padding: 20px;
-      max-width: 1200px;
-      margin: 0 auto;
+    .page-container {
+      padding-bottom: 32px;
     }
-    h3 {
-      margin: 32px 0 16px;
-      color: var(--ion-color-primary);
+    .section-title {
+      font-size: 1.05rem;
+      margin: 24px 0 12px;
     }
-    .wallet-card {
-      text-align: center;
+    .dashboard-stat ion-button {
+      margin-left: auto;
+      flex-shrink: 0;
     }
-    .balance {
-      font-size: 2rem;
-      font-weight: bold;
-      display: block;
-      margin-bottom: 12px;
-    }
-    .stat-card {
-      text-align: center;
-    }
-    .stat-value {
-      font-size: 2rem;
-      font-weight: bold;
-      display: block;
-      margin-bottom: 8px;
-    }
-    .activity-item {
+    .action-card ion-card-content {
       display: flex;
       align-items: center;
       gap: 16px;
-      padding: 12px 0;
-      border-bottom: 1px solid var(--ion-color-light);
+      padding: 20px;
     }
-    .activity-item:last-child {
-      border-bottom: none;
+    .action-icon {
+      width: 48px;
+      height: 48px;
+      min-width: 48px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
     }
-    .activity-details {
+    .action-body {
       flex: 1;
+      min-width: 0;
     }
-    .activity-details h4 {
-      margin: 0 0 4px 0;
+    .action-body h3 {
+      margin: 0 0 4px;
+      font-size: 1rem;
     }
-    .activity-details p {
+    .action-body p {
       margin: 0;
-      color: var(--ion-color-medium);
-      font-size: 0.9em;
+      color: var(--brand-muted);
+      font-size: 0.88rem;
+    }
+    .action-arrow {
+      color: var(--brand-muted);
+      font-size: 20px;
+    }
+    .activity-item {
+      padding: 12px 4px;
+    }
+    .activity-time {
+      font-size: 0.8rem;
+      white-space: nowrap;
+    }
+    @media (max-width: 520px) {
+      .dashboard-stat ion-button {
+        display: none;
+      }
     }
   `]
 })
@@ -150,12 +177,12 @@ export class ClinicDashboardComponent {
   walletBalance = 15000;
   activeConsultations = 3;
   recentActivities = [
-    { icon: 'checkmark-circle', color: 'success', title: 'Consultation Completed', description: 'Dr. Rajesh Kumar - Patient: Suresh Gupta', time: '10 min ago' },
-    { icon: 'time', color: 'warning', title: 'Consultation Pending', description: 'Dr. Priya Sharma - Patient: Anita Desai', time: '25 min ago' },
-    { icon: 'wallet', color: 'primary', title: 'Wallet Top-up', description: '₹5,000 added to wallet', time: '2 hours ago' }
+    { icon: 'checkmark-circle', tintBg: 'rgba(22,163,74,0.12)', tintColor: 'var(--ion-color-success)', title: 'Consultation Completed', description: 'Dr. Rajesh Kumar - Patient: Suresh Gupta', time: '10 min ago' },
+    { icon: 'time', tintBg: 'rgba(217,119,6,0.12)', tintColor: 'var(--ion-color-warning)', title: 'Consultation Pending', description: 'Dr. Priya Sharma - Patient: Anita Desai', time: '25 min ago' },
+    { icon: 'wallet', tintBg: 'rgba(13,148,136,0.12)', tintColor: 'var(--ion-color-primary)', title: 'Wallet Top-up', description: '₹5,000 added to wallet', time: '2 hours ago' }
   ];
 
   constructor(private router: Router) {
-    addIcons({ wallet, medical, documentText, arrowForward, time, checkmarkCircle });
+    addIcons({ wallet, medical, documentText, arrowForward, time, checkmarkCircle, pulse });
   }
 }

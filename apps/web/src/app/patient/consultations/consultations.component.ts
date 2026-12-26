@@ -1,13 +1,13 @@
 import { Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { IonContent, IonHeader, IonToolbar, IonTitle, IonCard, IonCardHeader, IonCardTitle, IonCardContent, IonList, IonItem, IonLabel, IonBadge, IonIcon } from '@ionic/angular/standalone';
+import { IonContent, IonHeader, IonToolbar, IonTitle, IonCard, IonCardContent, IonButton, IonIcon } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { checkmarkCircle, time, videocam, documentText } from 'ionicons/icons';
+import { checkmarkCircle, time, videocam, documentText, calendarOutline, arrowForward, personOutline } from 'ionicons/icons';
 
 @Component({
   selector: 'app-patient-consultations',
   standalone: true,
-  imports: [CommonModule, IonContent, IonHeader, IonToolbar, IonTitle, IonCard, IonCardHeader, IonCardTitle, IonCardContent, IonList, IonItem, IonLabel, IonBadge, IonIcon],
+  imports: [CommonModule, IonContent, IonHeader, IonToolbar, IonTitle, IonCard, IonCardContent, IonButton, IonIcon],
   template: `
     <ion-content [fullscreen]="true">
       <ion-header collapse="condense">
@@ -16,39 +16,58 @@ import { checkmarkCircle, time, videocam, documentText } from 'ionicons/icons';
         </ion-toolbar>
       </ion-header>
 
-      <div class="container">
+      <div class="page-container">
+        <div class="page-header">
+          <h1>My consultations</h1>
+          <p>Track upcoming and past visits with your doctors.</p>
+        </div>
+
+        <div *ngIf="consultations.length === 0" class="empty-state">
+          <ion-icon name="videocam"></ion-icon>
+          <p>No consultations yet. When you book a visit it will appear here.</p>
+        </div>
+
         <ion-card *ngFor="let consult of consultations" class="consult-card">
           <ion-card-content>
             <div class="consult-header">
-              <div>
-                <h3>{{ consult.doctorName }}</h3>
-                <p>{{ consult.clinicName }}</p>
+              <div class="consult-title-wrap">
+                <div class="consult-avatar">
+                  <ion-icon name="person-outline"></ion-icon>
+                </div>
+                <div>
+                  <h3>{{ consult.doctorName }}</h3>
+                  <p>{{ consult.clinicName }}</p>
+                </div>
               </div>
-              <ion-badge [color]="getStatusColor(consult.status)">{{ consult.status }}</ion-badge>
+              <span class="status-badge" [class.success]="consult.status === 'COMPLETED'" [class.info]="consult.status === 'SCHEDULED'" [class.danger]="consult.status === 'CANCELLED'">
+                {{ consult.status === 'COMPLETED' ? 'Completed' : consult.status === 'SCHEDULED' ? 'Scheduled' : 'Cancelled' }}
+              </span>
             </div>
-            <ion-list>
-              <ion-item lines="none">
-                <ion-icon name="time" slot="start" color="medium"></ion-icon>
-                <ion-label>
-                  <h3>Date & Time</h3>
-                  <p>{{ consult.dateTime }}</p>
-                </ion-label>
-              </ion-item>
-              <ion-item lines="none">
-                <ion-icon name="document-text" slot="start" color="medium"></ion-icon>
-                <ion-label>
-                  <h3>Type</h3>
-                  <p>{{ consult.type }} {{ consult.isFollowup ? '(Follow-up #' + consult.followupNumber + ')' : '' }}</p>
-                </ion-label>
-              </ion-item>
-            </ion-list>
+
+            <div class="consult-meta">
+              <div class="meta-item">
+                <ion-icon name="calendar-outline"></ion-icon>
+                <div>
+                  <div class="meta-label">Date &amp; time</div>
+                  <div class="meta-value">{{ consult.dateTime }}</div>
+                </div>
+              </div>
+              <div class="meta-item">
+                <ion-icon name="document-text"></ion-icon>
+                <div>
+                  <div class="meta-label">Type</div>
+                  <div class="meta-value">{{ consult.type }}{{ consult.isFollowup ? ' #' + consult.followupNumber : '' }}</div>
+                </div>
+              </div>
+            </div>
+
             <div class="consult-actions">
               <ion-button size="small" fill="outline" *ngIf="consult.status === 'COMPLETED'">
-                View Records
+                View records
               </ion-button>
               <ion-button size="small" *ngIf="consult.status === 'SCHEDULED'">
                 <ion-icon slot="start" name="videocam"></ion-icon>
-                Join Call
+                Join call
               </ion-button>
             </div>
           </ion-card-content>
@@ -57,33 +76,41 @@ import { checkmarkCircle, time, videocam, documentText } from 'ionicons/icons';
     </ion-content>
   `,
   styles: [`
-    .container {
-      padding: 20px;
-      max-width: 800px;
-      margin: 0 auto;
-    }
-    .consult-card {
-      margin-bottom: 16px;
-    }
+    .page-header { padding: 24px 0 4px; }
+    .page-header h1 { font-size: 1.6rem; margin: 0 0 4px; }
+    .page-header p { color: var(--brand-muted); margin: 0; font-size: 0.95rem; }
+    .consult-card { margin: 12px 0; }
     .consult-header {
       display: flex;
       justify-content: space-between;
       align-items: flex-start;
-      margin-bottom: 16px;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--brand-border);
     }
-    .consult-header h3 {
-      margin: 0 0 4px 0;
+    .consult-title-wrap { display: flex; align-items: center; gap: 12px; }
+    .consult-avatar {
+      width: 44px; height: 44px; min-width: 44px;
+      border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      background: rgba(13, 148, 136, 0.12);
+      color: var(--ion-color-primary);
+      font-size: 22px;
     }
-    .consult-header p {
-      margin: 0;
-      color: var(--ion-color-medium);
-      font-size: 0.9em;
+    .consult-header h3 { margin: 0 0 2px; font-size: 1.05rem; }
+    .consult-header p { margin: 0; color: var(--brand-muted); font-size: 0.85rem; }
+    .consult-meta {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px;
+      padding: 14px 0;
     }
-    .consult-actions {
-      display: flex;
-      gap: 8px;
-      margin-top: 16px;
-    }
+    .meta-item { display: flex; align-items: center; gap: 10px; }
+    .meta-item ion-icon { font-size: 20px; color: var(--ion-color-primary); }
+    .meta-label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--brand-muted); }
+    .meta-value { font-size: 0.92rem; font-weight: 600; color: var(--brand-ink); }
+    .consult-actions { display: flex; gap: 8px; flex-wrap: wrap; padding-top: 4px; }
   `]
 })
 export class PatientConsultationsComponent {
@@ -111,7 +138,7 @@ export class PatientConsultationsComponent {
   ];
 
   constructor() {
-    addIcons({ checkmarkCircle, time, videocam, documentText });
+    addIcons({ checkmarkCircle, time, videocam, documentText, calendarOutline, personOutline, arrowForward });
   }
 
   getStatusColor(status: string): string {

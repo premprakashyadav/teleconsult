@@ -1,13 +1,14 @@
 import { Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { IonContent, IonHeader, IonToolbar, IonTitle, IonCard, IonCardHeader, IonCardTitle, IonCardContent, IonSegment, IonSegmentButton, IonLabel, IonItem, IonList, IonButton, IonIcon, IonChip, IonSearchbar, IonBadge } from '@ionic/angular/standalone';
+import { IonContent, IonHeader, IonToolbar, IonTitle, IonSearchbar, IonSegment, IonSegmentButton, IonLabel, IonButton, IonIcon } from '@ionic/angular';
+import { FormsModule } from '@angular/forms';
 import { addIcons } from 'ionicons';
 import { checkmark, close, medical, business } from 'ionicons/icons';
 
 @Component({
   selector: 'app-approvals',
   standalone: true,
-  imports: [CommonModule, IonContent, IonHeader, IonToolbar, IonTitle, IonCard, IonCardHeader, IonCardTitle, IonCardContent, IonSegment, IonSegmentButton, IonLabel, IonItem, IonList, IonButton, IonIcon, IonChip, IonSearchbar, IonBadge],
+  imports: [CommonModule, FormsModule, IonContent, IonHeader, IonToolbar, IonTitle, IonSearchbar, IonSegment, IonSegmentButton, IonLabel, IonButton, IonIcon],
   template: `
     <ion-content [fullscreen]="true">
       <ion-header collapse="condense">
@@ -16,155 +17,218 @@ import { checkmark, close, medical, business } from 'ionicons/icons';
         </ion-toolbar>
       </ion-header>
 
-      <div class="container">
-        <ion-searchbar placeholder="Search applications..."></ion-searchbar>
+      <div class="page-container">
+        <div class="page-header">
+          <h1>Pending Approvals</h1>
+          <p>Review and verify new doctor and clinic registrations.</p>
+        </div>
 
-        <ion-segment [(ngModel)]="selectedSegment">
-          <ion-segment-button value="doctors">
-            <ion-label>Doctors ({{ pendingDoctors.length }})</ion-label>
-          </ion-segment-button>
-          <ion-segment-button value="clinics">
-            <ion-label>Clinics ({{ pendingClinics.length }})</ion-label>
-          </ion-segment-button>
-        </ion-segment>
+        <div class="panel filter-panel">
+          <ion-searchbar placeholder="Search applications..." [(ngModel)]="searchQuery" showCancelButton="focus"></ion-searchbar>
+          <ion-segment [(ngModel)]="selectedSegment" class="segment-block">
+            <ion-segment-button value="doctors">
+              <ion-label>Doctors ({{ pendingDoctors.length }})</ion-label>
+            </ion-segment-button>
+            <ion-segment-button value="clinics">
+              <ion-label>Clinics ({{ pendingClinics.length }})</ion-label>
+            </ion-segment-button>
+          </ion-segment>
+        </div>
 
         <div [ngSwitch]="selectedSegment">
           <div *ngSwitchCase="'doctors'">
-            <ion-card *ngFor="let doctor of pendingDoctors" class="approval-card">
-              <ion-card-header>
-                <div class="card-header">
-                  <ion-icon name="medical" size="large" color="primary"></ion-icon>
+            <div *ngFor="let doctor of pendingDoctors" class="panel approval-card">
+              <div class="approval-card-header">
+                <div class="applicant">
+                  <div class="item-icon tint-primary">
+                    <ion-icon name="medical"></ion-icon>
+                  </div>
                   <div>
-                    <ion-card-title>{{ doctor.name }}</ion-card-title>
-                    <ion-label>MBBS Registration: {{ doctor.registrationNumber }}</ion-label>
+                    <div class="applicant-name">{{ doctor.name }}</div>
+                    <div class="applicant-sub">MBBS Reg: {{ doctor.registrationNumber }}</div>
                   </div>
                 </div>
-              </ion-card-header>
-              <ion-card-content>
-                <ion-list>
-                  <ion-item>
-                    <ion-label>
-                      <h3>Year of Registration</h3>
-                      <p>{{ doctor.yearOfRegistration }}</p>
-                    </ion-label>
-                  </ion-item>
-                  <ion-item>
-                    <ion-label>
-                      <h3>State Medical Council</h3>
-                      <p>{{ doctor.stateCouncil }}</p>
-                    </ion-label>
-                  </ion-item>
-                  <ion-item>
-                    <ion-label>
-                      <h3>Email</h3>
-                      <p>{{ doctor.email }}</p>
-                    </ion-label>
-                  </ion-item>
-                  <ion-item>
-                    <ion-label>
-                      <h3>Phone</h3>
-                      <p>{{ doctor.phone }}</p>
-                    </ion-label>
-                  </ion-item>
-                </ion-list>
-                <div class="approval-actions">
-                  <ion-button color="success" (click)="approveDoctor(doctor.id)">
-                    <ion-icon slot="icon-only" name="checkmark"></ion-icon>
-                    Approve
-                  </ion-button>
-                  <ion-button color="danger" (click)="rejectDoctor(doctor.id)">
-                    <ion-icon slot="icon-only" name="close"></ion-icon>
-                    Reject
-                  </ion-button>
+                <span class="status-badge warning">Pending Review</span>
+              </div>
+              <div class="detail-grid">
+                <div class="detail-item">
+                  <span class="detail-label">Year of Registration</span>
+                  <span class="detail-value">{{ doctor.yearOfRegistration }}</span>
                 </div>
-              </ion-card-content>
-            </ion-card>
+                <div class="detail-item">
+                  <span class="detail-label">State Medical Council</span>
+                  <span class="detail-value">{{ doctor.stateCouncil }}</span>
+                </div>
+                <div class="detail-item">
+                  <span class="detail-label">Email</span>
+                  <span class="detail-value">{{ doctor.email }}</span>
+                </div>
+                <div class="detail-item">
+                  <span class="detail-label">Phone</span>
+                  <span class="detail-value">{{ doctor.phone }}</span>
+                </div>
+              </div>
+              <div class="approval-actions">
+                <ion-button color="success" (click)="approveDoctor(doctor.id)">
+                  <ion-icon slot="start" name="checkmark"></ion-icon>
+                  Approve
+                </ion-button>
+                <ion-button color="danger" fill="outline" (click)="rejectDoctor(doctor.id)">
+                  <ion-icon slot="start" name="close"></ion-icon>
+                  Reject
+                </ion-button>
+              </div>
+            </div>
           </div>
 
           <div *ngSwitchCase="'clinics'">
-            <ion-card *ngFor="let clinic of pendingClinics" class="approval-card">
-              <ion-card-header>
-                <div class="card-header">
-                  <ion-icon name="business" size="large" color="secondary"></ion-icon>
+            <div *ngFor="let clinic of pendingClinics" class="panel approval-card">
+              <div class="approval-card-header">
+                <div class="applicant">
+                  <div class="item-icon tint-secondary">
+                    <ion-icon name="business"></ion-icon>
+                  </div>
                   <div>
-                    <ion-card-title>{{ clinic.name }}</ion-card-title>
-                    <ion-label>{{ clinic.address }}</ion-label>
+                    <div class="applicant-name">{{ clinic.name }}</div>
+                    <div class="applicant-sub">{{ clinic.address }}</div>
                   </div>
                 </div>
-              </ion-card-header>
-              <ion-card-content>
-                <ion-list>
-                  <ion-item>
-                    <ion-label>
-                      <h3>Contact Person</h3>
-                      <p>{{ clinic.contactPerson }}</p>
-                    </ion-label>
-                  </ion-item>
-                  <ion-item>
-                    <ion-label>
-                      <h3>Email</h3>
-                      <p>{{ clinic.email }}</p>
-                    </ion-label>
-                  </ion-item>
-                  <ion-item>
-                    <ion-label>
-                      <h3>Phone</h3>
-                      <p>{{ clinic.phone }}</p>
-                    </ion-label>
-                  </ion-item>
-                  <ion-item>
-                    <ion-label>
-                      <h3>Registration Documents</h3>
-                      <p>{{ clinic.documentsCount }} files uploaded</p>
-                    </ion-label>
-                  </ion-item>
-                </ion-list>
-                <div class="approval-actions">
-                  <ion-button color="success" (click)="approveClinic(clinic.id)">
-                    <ion-icon slot="icon-only" name="checkmark"></ion-icon>
-                    Approve
-                  </ion-button>
-                  <ion-button color="danger" (click)="rejectClinic(clinic.id)">
-                    <ion-icon slot="icon-only" name="close"></ion-icon>
-                    Reject
-                  </ion-button>
+                <span class="status-badge warning">Pending Review</span>
+              </div>
+              <div class="detail-grid">
+                <div class="detail-item">
+                  <span class="detail-label">Contact Person</span>
+                  <span class="detail-value">{{ clinic.contactPerson }}</span>
                 </div>
-              </ion-card-content>
-            </ion-card>
+                <div class="detail-item">
+                  <span class="detail-label">Email</span>
+                  <span class="detail-value">{{ clinic.email }}</span>
+                </div>
+                <div class="detail-item">
+                  <span class="detail-label">Phone</span>
+                  <span class="detail-value">{{ clinic.phone }}</span>
+                </div>
+                <div class="detail-item">
+                  <span class="detail-label">Registration Documents</span>
+                  <span class="detail-value">{{ clinic.documentsCount }} files uploaded</span>
+                </div>
+              </div>
+              <div class="approval-actions">
+                <ion-button color="success" (click)="approveClinic(clinic.id)">
+                  <ion-icon slot="start" name="checkmark"></ion-icon>
+                  Approve
+                </ion-button>
+                <ion-button color="danger" fill="outline" (click)="rejectClinic(clinic.id)">
+                  <ion-icon slot="start" name="close"></ion-icon>
+                  Reject
+                </ion-button>
+              </div>
+            </div>
           </div>
         </div>
       </div>
     </ion-content>
   `,
   styles: [`
-    .container {
-      padding: 20px;
-      max-width: 800px;
-      margin: 0 auto;
+    .page-container {
+      padding-bottom: 32px;
     }
-    ion-segment {
-      margin: 20px 0;
+    .panel {
+      background: var(--brand-surface);
+      border: 1px solid var(--brand-border);
+      border-radius: var(--brand-radius);
+      box-shadow: var(--brand-shadow);
+      margin-bottom: 20px;
+      overflow: hidden;
     }
-    .approval-card {
-      margin-bottom: 16px;
+    .filter-panel {
+      padding: 12px 16px;
     }
-    .card-header {
+    ion-searchbar {
+      padding: 0;
+      --box-shadow: none;
+    }
+    .segment-block {
+      display: block;
+      padding: 0 4px 8px;
+    }
+    .approval-card-header {
       display: flex;
       align-items: center;
-      gap: 16px;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--brand-border);
+      flex-wrap: wrap;
+    }
+    .applicant {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      min-width: 0;
+    }
+    .applicant-name {
+      font-weight: 600;
+      color: var(--brand-ink);
+    }
+    .applicant-sub {
+      font-size: 0.85rem;
+      color: var(--brand-muted);
+    }
+    .detail-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 0;
+    }
+    .detail-item {
+      padding: 12px 20px;
+      border-bottom: 1px solid var(--brand-border);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .detail-item:nth-child(odd) {
+      border-right: 1px solid var(--brand-border);
+    }
+    .detail-label {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--brand-muted);
+      font-weight: 600;
+    }
+    .detail-value {
+      font-size: 0.92rem;
+      color: var(--brand-ink);
     }
     .approval-actions {
       display: flex;
       gap: 12px;
-      margin-top: 16px;
+      padding: 16px 20px;
+      justify-content: flex-end;
     }
-    .approval-actions ion-button {
-      flex: 1;
+    .item-icon {
+      width: 44px;
+      height: 44px;
+      min-width: 44px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+    }
+    .tint-primary { background: rgba(2, 132, 199, 0.12); color: var(--ion-color-secondary); }
+    .tint-secondary { background: rgba(124, 58, 237, 0.12); color: var(--ion-color-tertiary); }
+    @media (max-width: 560px) {
+      .approval-actions ion-button {
+        flex: 1;
+      }
     }
   `]
 })
 export class ApprovalsComponent {
   selectedSegment = 'doctors';
+  searchQuery = '';
   pendingDoctors = [
     { id: '1', name: 'Dr. Rajesh Kumar', registrationNumber: 'SMC-12345', yearOfRegistration: '2018', stateCouncil: 'Maharashtra Medical Council', email: 'rajesh.kumar@email.com', phone: '+91 98765 43210' },
     { id: '2', name: 'Dr. Priya Sharma', registrationNumber: 'DMC-67890', yearOfRegistration: '2019', stateCouncil: 'Delhi Medical Council', email: 'priya.sharma@email.com', phone: '+91 87654 32109' }

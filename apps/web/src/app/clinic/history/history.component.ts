@@ -1,26 +1,31 @@
 import { Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { IonContent, IonHeader, IonToolbar, IonTitle, IonCard, IonCardHeader, IonCardTitle, IonCardContent, IonList, IonItem, IonLabel, IonBadge, IonIcon, IonSearchbar, IonSelect, IonSelectOption } from '@ionic/angular/standalone';
+import { FormsModule } from '@angular/forms';
+import { IonContent, IonHeader, IonToolbar, IonTitle, IonCard, IonCardContent, IonButton, IonIcon, IonSearchbar, IonSelect, IonSelectOption, IonItem, IonLabel } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { checkmarkCircle, time, closeCircle, documentText } from 'ionicons/icons';
+import { checkmarkCircle, time, closeCircle, documentText, medical, cash, receipt } from 'ionicons/icons';
 
 @Component({
   selector: 'app-history',
   standalone: true,
-  imports: [CommonModule, IonContent, IonHeader, IonToolbar, IonTitle, IonCard, IonCardHeader, IonCardTitle, IonCardContent, IonList, IonItem, IonLabel, IonBadge, IonIcon, IonSearchbar, IonSelect, IonSelectOption],
+  imports: [CommonModule, FormsModule, IonContent, IonHeader, IonToolbar, IonTitle, IonCard, IonCardContent, IonButton, IonIcon, IonSearchbar, IonSelect, IonSelectOption, IonItem, IonLabel],
   template: `
+    <ion-header collapse="condense">
+      <ion-toolbar>
+        <ion-title>Consultation History</ion-title>
+      </ion-toolbar>
+    </ion-header>
     <ion-content [fullscreen]="true">
-      <ion-header collapse="condense">
-        <ion-toolbar>
-          <ion-title>Consultation History</ion-title>
-        </ion-toolbar>
-      </ion-header>
+      <div class="page-container">
+        <div class="page-header">
+          <h1>Consultation History</h1>
+          <p>Review past consultations, records and fees.</p>
+        </div>
 
-      <div class="container">
-        <ion-card>
+        <ion-card class="filter-card">
           <ion-card-content>
-            <ion-searchbar placeholder="Search consultations..."></ion-searchbar>
-            <ion-item>
+            <ion-searchbar placeholder="Search consultations..." class="history-searchbar"></ion-searchbar>
+            <ion-item lines="none">
               <ion-label>Filter by Status</ion-label>
               <ion-select [(ngModel)]="statusFilter" placeholder="All Status">
                 <ion-select-option value="">All Status</ion-select-option>
@@ -32,63 +37,77 @@ import { checkmarkCircle, time, closeCircle, documentText } from 'ionicons/icons
           </ion-card-content>
         </ion-card>
 
-        <ion-card *ngFor="let consult of filteredConsultations" class="consult-card">
-          <ion-card-content>
-            <div class="consult-header">
-              <div>
-                <h3>{{ consult.patientName }}</h3>
-                <p>{{ consult.consultationId }}</p>
+        <div class="consult-list">
+          <ion-card *ngFor="let consult of filteredConsultations" class="consult-card">
+            <ion-card-content>
+              <div class="consult-header">
+                <div>
+                  <h3>{{ consult.patientName }}</h3>
+                  <p>{{ consult.consultationId }}</p>
+                </div>
+                <span class="status-badge" [ngClass]="getStatusBadgeClass(consult.status)">{{ consult.status.replace('_', ' ') }}</span>
               </div>
-              <ion-badge [color]="getStatusColor(consult.status)">{{ consult.status }}</ion-badge>
-            </div>
-            <ion-list>
-              <ion-item lines="none">
-                <ion-icon name="medical" slot="start" color="medium"></ion-icon>
-                <ion-label>
-                  <h3>Doctor</h3>
-                  <p>{{ consult.doctorName }}</p>
-                </ion-label>
-              </ion-item>
-              <ion-item lines="none">
-                <ion-icon name="time" slot="start" color="medium"></ion-icon>
-                <ion-label>
-                  <h3>Date & Time</h3>
-                  <p>{{ consult.dateTime }}</p>
-                </ion-label>
-              </ion-item>
-              <ion-item lines="none">
-                <ion-icon name="document-text" slot="start" color="medium"></ion-icon>
-                <ion-label>
-                  <h3>Type</h3>
-                  <p>{{ consult.type }} {{ consult.isFollowup ? '(Follow-up #' + consult.followupNumber + ')' : '' }}</p>
-                </ion-label>
-              </ion-item>
-              <ion-item lines="none">
-                <ion-icon name="cash" slot="start" color="medium"></ion-icon>
-                <ion-label>
-                  <h3>Fee</h3>
-                  <p>₹{{ consult.fee }}</p>
-                </ion-label>
-              </ion-item>
-            </ion-list>
-            <div class="consult-actions">
-              <ion-button size="small" fill="outline" *ngIf="consult.status === 'COMPLETED'">
-                View Records
-              </ion-button>
-              <ion-button size="small" fill="outline" *ngIf="consult.status === 'IN_PROGRESS'">
-                Join Consultation
-              </ion-button>
-            </div>
-          </ion-card-content>
-        </ion-card>
+
+              <div class="list-item-card">
+                <div class="item-icon"><ion-icon name="medical"></ion-icon></div>
+                <div class="item-body">
+                  <div class="item-title">Doctor</div>
+                  <div class="item-subtitle">{{ consult.doctorName }}</div>
+                </div>
+              </div>
+              <div class="list-item-card">
+                <div class="item-icon"><ion-icon name="time"></ion-icon></div>
+                <div class="item-body">
+                  <div class="item-title">Date & Time</div>
+                  <div class="item-subtitle">{{ consult.dateTime }}</div>
+                </div>
+              </div>
+              <div class="list-item-card">
+                <div class="item-icon"><ion-icon name="document-text"></ion-icon></div>
+                <div class="item-body">
+                  <div class="item-title">Type</div>
+                  <div class="item-subtitle">{{ consult.type }} {{ consult.isFollowup ? '(Follow-up #' + consult.followupNumber + ')' : '' }}</div>
+                </div>
+              </div>
+              <div class="list-item-card">
+                <div class="item-icon"><ion-icon name="cash"></ion-icon></div>
+                <div class="item-body">
+                  <div class="item-title">Fee</div>
+                  <div class="item-subtitle">₹{{ consult.fee }}</div>
+                </div>
+              </div>
+
+              <div class="consult-actions">
+                <ion-button size="small" fill="outline" *ngIf="consult.status === 'COMPLETED'">
+                  <ion-icon slot="start" name="receipt"></ion-icon>
+                  View Records
+                </ion-button>
+                <ion-button size="small" fill="outline" *ngIf="consult.status === 'IN_PROGRESS'">
+                  Join Consultation
+                </ion-button>
+              </div>
+            </ion-card-content>
+          </ion-card>
+
+          <div class="empty-state" *ngIf="!filteredConsultations.length">
+            <ion-icon name="document-text"></ion-icon>
+            <h3>No consultations found</h3>
+            <p>Try adjusting your search or filter.</p>
+          </div>
+        </div>
       </div>
     </ion-content>
   `,
   styles: [`
-    .container {
-      padding: 20px;
-      max-width: 800px;
-      margin: 0 auto;
+    .page-container {
+      padding-bottom: 32px;
+    }
+    .filter-card {
+      margin-bottom: 20px;
+    }
+    .history-searchbar {
+      padding: 0;
+      margin-bottom: 4px;
     }
     .consult-card {
       margin-bottom: 16px;
@@ -97,20 +116,34 @@ import { checkmarkCircle, time, closeCircle, documentText } from 'ionicons/icons
       display: flex;
       justify-content: space-between;
       align-items: flex-start;
-      margin-bottom: 16px;
+      gap: 12px;
+      margin-bottom: 12px;
     }
     .consult-header h3 {
-      margin: 0 0 4px 0;
+      margin: 0 0 4px;
+      font-size: 1.05rem;
     }
     .consult-header p {
       margin: 0;
-      color: var(--ion-color-medium);
-      font-size: 0.9em;
+      color: var(--brand-muted);
+      font-size: 0.85rem;
+    }
+    .consult-card .list-item-card {
+      padding: 10px 0;
     }
     .consult-actions {
       display: flex;
       gap: 8px;
       margin-top: 16px;
+      justify-content: flex-end;
+    }
+    .empty-state h3 {
+      margin: 8px 0 4px;
+      font-size: 1rem;
+      color: var(--brand-ink);
+    }
+    .empty-state p {
+      margin: 0;
     }
   `]
 })
@@ -161,7 +194,7 @@ export class HistoryComponent {
   }
 
   constructor() {
-    addIcons({ checkmarkCircle, time, closeCircle, documentText });
+    addIcons({ checkmarkCircle, time, closeCircle, documentText, medical, cash, receipt });
   }
 
   getStatusColor(status: string): string {
@@ -170,6 +203,15 @@ export class HistoryComponent {
       case 'IN_PROGRESS': return 'primary';
       case 'CANCELLED': return 'danger';
       default: return 'medium';
+    }
+  }
+
+  getStatusBadgeClass(status: string): string {
+    switch (status) {
+      case 'COMPLETED': return 'success';
+      case 'IN_PROGRESS': return 'info';
+      case 'CANCELLED': return 'danger';
+      default: return '';
     }
   }
 }

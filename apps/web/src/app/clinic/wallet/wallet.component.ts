@@ -1,180 +1,205 @@
 import { Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { IonContent, IonHeader, IonToolbar, IonTitle, IonCard, IonCardHeader, IonCardTitle, IonCardContent, IonItem, IonLabel, IonInput, IonButton, IonIcon, IonList, IonBadge } from '@ionic/angular/standalone';
+import { IonContent, IonHeader, IonToolbar, IonTitle, IonCard, IonCardHeader, IonCardTitle, IonCardContent, IonItem, IonLabel, IonInput, IonButton, IonIcon, IonGrid, IonRow, IonCol } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { wallet, add, card, arrowUp } from 'ionicons/icons';
+import { wallet, add, card, arrowUp, arrowDown, cardOutline } from 'ionicons/icons';
 
 @Component({
   selector: 'app-wallet',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, IonContent, IonHeader, IonToolbar, IonTitle, IonCard, IonCardHeader, IonCardTitle, IonCardContent, IonItem, IonLabel, IonInput, IonButton, IonIcon, IonList, IonBadge],
+  imports: [CommonModule, ReactiveFormsModule, IonContent, IonHeader, IonToolbar, IonTitle, IonCard, IonCardHeader, IonCardTitle, IonCardContent, IonItem, IonLabel, IonInput, IonButton, IonIcon, IonGrid, IonRow, IonCol],
   template: `
+    <ion-header collapse="condense">
+      <ion-toolbar>
+        <ion-title>Clinic Wallet</ion-title>
+      </ion-toolbar>
+    </ion-header>
     <ion-content [fullscreen]="true">
-      <ion-header collapse="condense">
-        <ion-toolbar>
-          <ion-title>Clinic Wallet</ion-title>
-        </ion-toolbar>
-      </ion-header>
+      <div class="page-container">
+        <div class="page-header">
+          <h1>Wallet</h1>
+          <p>Manage your clinic's prepaid balance for consultations.</p>
+        </div>
 
-      <div class="container">
-        <ion-card class="balance-card">
-          <ion-card-header>
-            <ion-icon name="wallet" size="large" color="primary"></ion-icon>
-            <ion-card-title>Current Balance</ion-card-title>
-          </ion-card-header>
+        <ion-card class="balance-hero">
           <ion-card-content>
-            <ion-label class="balance">₹{{ balance.toLocaleString() }}</ion-label>
-            <p class="balance-subtitle">Available for consultations</p>
-          </ion-card-content>
-        </ion-card>
-
-        <ion-card>
-          <ion-card-header>
-            <ion-card-title>Top Up Wallet</ion-card-title>
-          </ion-card-header>
-          <ion-card-content>
-            <form [formGroup]="topupForm" (ngSubmit)="topup()">
-              <ion-item>
-                <ion-label position="floating">Amount (₹)</ion-label>
-                <ion-input type="number" formControlName="amount"></ion-input>
-              </ion-item>
-
-              <div class="quick-amounts">
-                <ion-button size="small" fill="outline" (click)="setAmount(1000)">₹1,000</ion-button>
-                <ion-button size="small" fill="outline" (click)="setAmount(5000)">₹5,000</ion-button>
-                <ion-button size="small" fill="outline" (click)="setAmount(10000)">₹10,000</ion-button>
-                <ion-button size="small" fill="outline" (click)="setAmount(25000)">₹25,000</ion-button>
-              </div>
-
-              <ion-button type="submit" expand="block" [disabled]="topupForm.invalid">
-                <ion-icon slot="start" name="add"></ion-icon>
-                Add Funds
-              </ion-button>
-            </form>
-          </ion-card-content>
-        </ion-card>
-
-        <ion-card>
-          <ion-card-header>
-            <ion-card-title>Payment Methods</ion-card-title>
-          </ion-card-header>
-          <ion-card-content>
-            <ion-list>
-              <ion-item button>
-                <ion-icon name="card" slot="start" color="medium"></ion-icon>
-                <ion-label>
-                  <h3>Razorpay</h3>
-                  <p>Cards, UPI, Net Banking</p>
-                </ion-label>
-                <ion-badge color="success" slot="end">Active</ion-badge>
-              </ion-item>
-              <ion-item button>
-                <ion-icon name="card" slot="start" color="medium"></ion-icon>
-                <ion-label>
-                  <h3>Cashfree</h3>
-                  <p>Cards, UPI, Wallets</p>
-                </ion-label>
-                <ion-badge color="success" slot="end">Active</ion-badge>
-              </ion-item>
-            </ion-list>
-          </ion-card-content>
-        </ion-card>
-
-        <ion-card>
-          <ion-card-header>
-            <ion-card-title>Transaction History</ion-card-title>
-          </ion-card-header>
-          <ion-card-content>
-            <div class="transaction-item" *ngFor="let tx of transactions">
-              <div class="tx-icon" [class.credit]="tx.type === 'credit'" [class.debit]="tx.type === 'debit'">
-                <ion-icon [name]="tx.type === 'credit' ? 'arrow-down' : 'arrow-up'"></ion-icon>
-              </div>
-              <div class="tx-details">
-                <h4>{{ tx.description }}</h4>
-                <p>{{ tx.date }}</p>
-              </div>
-              <ion-label [color]="tx.type === 'credit' ? 'success' : 'danger'">
-                {{ tx.type === 'credit' ? '+' : '-' }}₹{{ tx.amount.toLocaleString() }}
-              </ion-label>
+            <div class="balance-eyebrow">
+              <ion-icon name="wallet"></ion-icon>
+              Available Balance
             </div>
+            <div class="balance">₹{{ balance.toLocaleString() }}</div>
+            <div class="balance-subtitle">Available for consultations & payouts</div>
+            <ion-button size="small" fill="outline" class="balance-cta">
+              <ion-icon slot="start" name="add"></ion-icon>
+              Top Up
+            </ion-button>
           </ion-card-content>
         </ion-card>
+
+        <ion-grid>
+          <ion-row>
+            <ion-col size="12" size-lg="6">
+              <ion-card>
+                <ion-card-header>
+                  <ion-card-title>Top Up Wallet</ion-card-title>
+                </ion-card-header>
+                <ion-card-content>
+                  <form [formGroup]="topupForm" (ngSubmit)="topup()">
+                    <ion-item>
+                      <ion-label position="floating">Amount (₹)</ion-label>
+                      <ion-input type="number" formControlName="amount"></ion-input>
+                    </ion-item>
+
+                    <div class="quick-amounts">
+                      <ion-button size="small" fill="outline" (click)="setAmount(1000)">₹1,000</ion-button>
+                      <ion-button size="small" fill="outline" (click)="setAmount(5000)">₹5,000</ion-button>
+                      <ion-button size="small" fill="outline" (click)="setAmount(10000)">₹10,000</ion-button>
+                      <ion-button size="small" fill="outline" (click)="setAmount(25000)">₹25,000</ion-button>
+                    </div>
+
+                    <ion-button type="submit" expand="block" [disabled]="topupForm.invalid">
+                      <ion-icon slot="start" name="add"></ion-icon>
+                      Add Funds
+                    </ion-button>
+                  </form>
+                </ion-card-content>
+              </ion-card>
+
+              <ion-card>
+                <ion-card-header>
+                  <ion-card-title>Payment Methods</ion-card-title>
+                </ion-card-header>
+                <ion-card-content>
+                  <div class="list-item-card">
+                    <div class="item-icon"><ion-icon name="card-outline"></ion-icon></div>
+                    <div class="item-body">
+                      <div class="item-title">Razorpay</div>
+                      <div class="item-subtitle">Cards, UPI, Net Banking</div>
+                    </div>
+                    <span class="status-badge success">Active</span>
+                  </div>
+                  <div class="list-item-card">
+                    <div class="item-icon"><ion-icon name="card-outline"></ion-icon></div>
+                    <div class="item-body">
+                      <div class="item-title">Cashfree</div>
+                      <div class="item-subtitle">Cards, UPI, Wallets</div>
+                    </div>
+                    <span class="status-badge success">Active</span>
+                  </div>
+                </ion-card-content>
+              </ion-card>
+            </ion-col>
+
+            <ion-col size="12" size-lg="6">
+              <ion-card>
+                <ion-card-header>
+                  <ion-card-title>Transaction History</ion-card-title>
+                </ion-card-header>
+                <ion-card-content>
+                  <div class="transaction-item list-item-card" *ngFor="let tx of transactions">
+                    <div class="tx-icon" [class.credit]="tx.type === 'credit'" [class.debit]="tx.type === 'debit'">
+                      <ion-icon [name]="tx.type === 'credit' ? 'arrow-down' : 'arrow-up'"></ion-icon>
+                    </div>
+                    <div class="item-body tx-details">
+                      <div class="item-title">{{ tx.description }}</div>
+                      <div class="item-subtitle">{{ tx.date }}</div>
+                    </div>
+                    <ion-label class="tx-amount" [color]="tx.type === 'credit' ? 'success' : 'danger'">
+                      {{ tx.type === 'credit' ? '+' : '-' }}₹{{ tx.amount.toLocaleString() }}
+                    </ion-label>
+                  </div>
+                  <div class="empty-state" *ngIf="!transactions.length">
+                    <ion-icon name="wallet"></ion-icon>
+                    <p>No transactions yet</p>
+                  </div>
+                </ion-card-content>
+              </ion-card>
+            </ion-col>
+          </ion-row>
+        </ion-grid>
       </div>
     </ion-content>
   `,
   styles: [`
-    .container {
-      padding: 20px;
-      max-width: 600px;
-      margin: 0 auto;
+    .page-container {
+      max-width: 1100px;
+      padding-bottom: 32px;
     }
-    .balance-card {
-      text-align: center;
+    .balance-hero {
       background: linear-gradient(135deg, var(--ion-color-primary) 0%, var(--ion-color-secondary) 100%);
-      color: white;
+      border: none;
+      margin-bottom: 20px;
     }
-    .balance-card ion-icon {
-      color: white;
+    .balance-hero ion-card-content {
+      padding: 28px 24px;
+      text-align: center;
     }
-    .balance-card ion-card-title {
-      color: white;
+    .balance-eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: rgba(255, 255, 255, 0.85);
+      font-size: 0.85rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 8px;
     }
     .balance {
-      font-size: 2.5rem;
-      font-weight: bold;
-      display: block;
-      margin-bottom: 8px;
+      font-size: 2.6rem;
+      font-weight: 800;
+      color: #ffffff;
+      line-height: 1.1;
+      margin-bottom: 6px;
     }
     .balance-subtitle {
       color: rgba(255, 255, 255, 0.8);
-      margin: 0;
+      margin: 0 0 18px;
+      font-size: 0.9rem;
+    }
+    .balance-hero .balance-cta {
+      --color: #ffffff;
+      --border-color: rgba(255, 255, 255, 0.6);
+      --background: rgba(255, 255, 255, 0.12);
     }
     ion-item {
-      margin-bottom: 16px;
+      margin-bottom: 12px;
     }
     .quick-amounts {
       display: flex;
       gap: 8px;
-      margin: 16px 0;
+      margin: 12px 0 20px;
       flex-wrap: wrap;
     }
     .transaction-item {
-      display: flex;
-      align-items: center;
-      gap: 16px;
       padding: 12px 0;
-      border-bottom: 1px solid var(--ion-color-light);
-    }
-    .transaction-item:last-child {
-      border-bottom: none;
     }
     .tx-icon {
       width: 40px;
       height: 40px;
-      border-radius: 50%;
+      min-width: 40px;
+      border-radius: 10px;
       display: flex;
       align-items: center;
       justify-content: center;
+      font-size: 20px;
     }
     .tx-icon.credit {
-      background: var(--ion-color-success);
-      color: white;
+      background: rgba(22, 163, 74, 0.12);
+      color: var(--ion-color-success);
     }
     .tx-icon.debit {
-      background: var(--ion-color-danger);
-      color: white;
+      background: rgba(220, 38, 38, 0.12);
+      color: var(--ion-color-danger);
     }
     .tx-details {
-      flex: 1;
+      min-width: 0;
     }
-    .tx-details h4 {
-      margin: 0 0 4px 0;
-    }
-    .tx-details p {
-      margin: 0;
-      color: var(--ion-color-medium);
-      font-size: 0.9em;
+    .tx-amount {
+      font-weight: 700;
+      font-size: 0.95rem;
+      white-space: nowrap;
     }
   `]
 })
@@ -192,7 +217,7 @@ export class WalletComponent {
     this.topupForm = this.fb.group({
       amount: ['', [Validators.required, Validators.min(100), Validators.max(100000)]]
     });
-    addIcons({ wallet, add, card, arrowUp });
+    addIcons({ wallet, add, card, arrowUp, arrowDown, cardOutline });
   }
 
   setAmount(amount: number) {

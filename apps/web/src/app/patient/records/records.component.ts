@@ -1,13 +1,13 @@
 import { Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { IonContent, IonHeader, IonToolbar, IonTitle, IonCard, IonCardHeader, IonCardTitle, IonCardContent, IonList, IonItem, IonLabel, IonIcon, IonButton } from '@ionic/angular/standalone';
+import { IonContent, IonHeader, IonToolbar, IonTitle, IonCard, IonCardContent, IonButton, IonIcon } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { documentText, download, eye } from 'ionicons/icons';
+import { documentText, download, eye, shieldCheckmarkOutline, personOutline } from 'ionicons/icons';
 
 @Component({
   selector: 'app-records',
   standalone: true,
-  imports: [CommonModule, IonContent, IonHeader, IonToolbar, IonTitle, IonCard, IonCardHeader, IonCardTitle, IonCardContent, IonList, IonItem, IonLabel, IonIcon, IonButton],
+  imports: [CommonModule, IonContent, IonHeader, IonToolbar, IonTitle, IonCard, IonCardContent, IonButton, IonIcon],
   template: `
     <ion-content [fullscreen]="true">
       <ion-header collapse="condense">
@@ -16,43 +16,53 @@ import { documentText, download, eye } from 'ionicons/icons';
         </ion-toolbar>
       </ion-header>
 
-      <div class="container">
-        <ion-card>
-          <ion-card-header>
-            <ion-card-title>Your Medical Records</ion-card-title>
-          </ion-card-header>
-          <ion-card-content>
-            <p class="notice">
-              Your medical records are stored securely in compliance with DPDP regulations. 
+      <div class="page-container">
+        <div class="page-header">
+          <h1>Medical records</h1>
+          <p>Your consultations, diagnoses and reports in one place.</p>
+        </div>
+
+        <ion-card class="notice-card">
+          <ion-card-content class="notice-content">
+            <ion-icon name="shield-checkmark-outline"></ion-icon>
+            <p>
+              Your medical records are stored securely in compliance with DPDP regulations.
               Records are retained as per statutory requirements.
             </p>
           </ion-card-content>
         </ion-card>
 
+        <div *ngIf="records.length === 0" class="empty-state">
+          <ion-icon name="document-text"></ion-icon>
+          <p>No records yet. Records from your consultations will appear here.</p>
+        </div>
+
         <ion-card *ngFor="let record of records" class="record-card">
           <ion-card-content>
             <div class="record-header">
-              <div>
-                <h3>{{ record.title }}</h3>
-                <p>{{ record.doctorName }} - {{ record.date }}</p>
+              <div class="record-title-wrap">
+                <div class="record-icon">
+                  <ion-icon name="document-text"></ion-icon>
+                </div>
+                <div>
+                  <h3>{{ record.title }}</h3>
+                  <p>{{ record.doctorName }} · {{ record.date }}</p>
+                </div>
+              </div>
+              <span class="status-badge info">{{ record.type }}</span>
+            </div>
+
+            <div class="record-body">
+              <div class="record-field">
+                <div class="record-field-label">Consultation type</div>
+                <div class="record-field-value">{{ record.type }}</div>
+              </div>
+              <div class="record-field">
+                <div class="record-field-label">Diagnosis</div>
+                <div class="record-field-value">{{ record.diagnosis }}</div>
               </div>
             </div>
-            <ion-list>
-              <ion-item lines="none">
-                <ion-icon name="document-text" slot="start" color="medium"></ion-icon>
-                <ion-label>
-                  <h3>Consultation Type</h3>
-                  <p>{{ record.type }}</p>
-                </ion-label>
-              </ion-item>
-              <ion-item lines="none">
-                <ion-icon name="document-text" slot="start" color="medium"></ion-icon>
-                <ion-label>
-                  <h3>Diagnosis</h3>
-                  <p>{{ record.diagnosis }}</p>
-                </ion-label>
-              </ion-item>
-            </ion-list>
+
             <div class="record-actions">
               <ion-button size="small" fill="outline">
                 <ion-icon slot="start" name="eye"></ion-icon>
@@ -69,33 +79,54 @@ import { documentText, download, eye } from 'ionicons/icons';
     </ion-content>
   `,
   styles: [`
-    .container {
-      padding: 20px;
-      max-width: 800px;
-      margin: 0 auto;
-    }
-    .notice {
-      background: var(--ion-color-light);
-      padding: 12px;
-      border-radius: 8px;
-      font-size: 0.9em;
-    }
-    .record-card {
-      margin-bottom: 16px;
-    }
-    .record-header h3 {
-      margin: 0 0 4px 0;
-    }
-    .record-header p {
-      margin: 0;
-      color: var(--ion-color-medium);
-      font-size: 0.9em;
-    }
-    .record-actions {
+    .page-header { padding: 24px 0 4px; }
+    .page-header h1 { font-size: 1.6rem; margin: 0 0 4px; }
+    .page-header p { color: var(--brand-muted); margin: 0; font-size: 0.95rem; }
+    .notice-card { margin-bottom: 16px; }
+    .notice-content {
       display: flex;
-      gap: 8px;
-      margin-top: 16px;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 4px;
     }
+    .notice-content ion-icon { font-size: 26px; color: var(--ion-color-primary); flex-shrink: 0; }
+    .notice-content p { margin: 0; font-size: 0.88rem; color: var(--brand-muted); line-height: 1.5; }
+    .record-card { margin: 12px 0; }
+    .record-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--brand-border);
+    }
+    .record-title-wrap { display: flex; align-items: center; gap: 12px; }
+    .record-icon {
+      width: 44px; height: 44px; min-width: 44px;
+      border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      background: rgba(2, 132, 199, 0.12);
+      color: var(--ion-color-secondary);
+      font-size: 22px;
+    }
+    .record-header h3 { margin: 0 0 2px; font-size: 1.05rem; }
+    .record-header p { margin: 0; color: var(--brand-muted); font-size: 0.85rem; }
+    .record-body {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+      padding: 14px 0;
+    }
+    .record-field-label {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--brand-muted);
+      margin-bottom: 4px;
+    }
+    .record-field-value { font-size: 0.92rem; font-weight: 600; color: var(--brand-ink); }
+    .record-actions { display: flex; gap: 8px; flex-wrap: wrap; padding-top: 4px; }
   `]
 })
 export class RecordsComponent {
@@ -119,6 +150,6 @@ export class RecordsComponent {
   ];
 
   constructor() {
-    addIcons({ documentText, download, eye });
+    addIcons({ documentText, download, eye, shieldCheckmarkOutline, personOutline });
   }
 }

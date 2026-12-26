@@ -1,14 +1,14 @@
 import { Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { IonContent, IonHeader, IonToolbar, IonTitle, IonCard, IonCardHeader, IonCardTitle, IonCardContent, IonItem, IonLabel, IonInput, IonSelect, IonSelectOption, IonButton, IonIcon, IonList, IonBadge } from '@ionic/angular/standalone';
+import { FormBuilder, FormGroup, ReactiveFormsModule, FormsModule, Validators } from '@angular/forms';
+import { IonContent, IonHeader, IonToolbar, IonTitle, IonCard, IonCardContent, IonItem, IonLabel, IonInput, IonSelect, IonSelectOption, IonButton, IonIcon } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { wallet, card, checkmarkCircle, arrowUp } from 'ionicons/icons';
 
 @Component({
   selector: 'app-payouts',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, IonContent, IonHeader, IonToolbar, IonTitle, IonCard, IonCardHeader, IonCardTitle, IonCardContent, IonItem, IonLabel, IonInput, IonSelect, IonSelectOption, IonButton, IonIcon, IonList, IonBadge],
+  imports: [CommonModule, ReactiveFormsModule, FormsModule, IonContent, IonHeader, IonToolbar, IonTitle, IonCard, IonCardContent, IonItem, IonLabel, IonInput, IonSelect, IonSelectOption, IonButton, IonIcon],
   template: `
     <ion-content [fullscreen]="true">
       <ion-header collapse="condense">
@@ -17,22 +17,24 @@ import { wallet, card, checkmarkCircle, arrowUp } from 'ionicons/icons';
         </ion-toolbar>
       </ion-header>
 
-      <div class="container">
+      <div class="page-container">
+        <div class="page-header">
+          <h1>Payouts</h1>
+          <p>Manage payout accounts, request withdrawals, and track transactions.</p>
+        </div>
+
         <ion-card class="balance-card">
-          <ion-card-header>
-            <ion-icon name="wallet" size="large" color="success"></ion-icon>
-            <ion-card-title>Available Balance</ion-card-title>
-          </ion-card-header>
           <ion-card-content>
-            <ion-label class="balance">₹{{ availableBalance.toLocaleString() }}</ion-label>
-            <p class="balance-subtitle">Ready for withdrawal</p>
+            <div class="balance-icon-wrap">
+              <ion-icon name="wallet"></ion-icon>
+            </div>
+            <div class="balance-value">₹{{ availableBalance.toLocaleString() }}</div>
+            <div class="balance-subtitle">Available balance · ready for withdrawal</div>
           </ion-card-content>
         </ion-card>
 
+        <h2 class="section-heading">Add Payout Account</h2>
         <ion-card>
-          <ion-card-header>
-            <ion-card-title>Add Payout Account</ion-card-title>
-          </ion-card-header>
           <ion-card-content>
             <form [formGroup]="payoutForm" (ngSubmit)="addPayoutAccount()">
               <ion-item>
@@ -77,35 +79,40 @@ import { wallet, card, checkmarkCircle, arrowUp } from 'ionicons/icons';
           </ion-card-content>
         </ion-card>
 
+        <h2 class="section-heading">Linked Payout Accounts</h2>
         <ion-card>
-          <ion-card-header>
-            <ion-card-title>Linked Payout Accounts</ion-card-title>
-          </ion-card-header>
           <ion-card-content>
-            <ion-list>
-              <ion-item *ngFor="let account of payoutAccounts" [class.primary]="account.isPrimary">
-                <ion-icon name="card" slot="start" color="medium"></ion-icon>
-                <ion-label>
-                  <h3>{{ account.type }} {{ account.isPrimary ? '(Primary)' : '' }}</h3>
-                  <p>{{ account.details }}</p>
-                </ion-label>
-                <ion-badge [color]="account.verified ? 'success' : 'warning'" slot="end">
-                  {{ account.verified ? 'Verified' : 'Pending' }}
-                </ion-badge>
-              </ion-item>
-            </ion-list>
+            <div class="list-item-card" *ngFor="let account of payoutAccounts" [class.primary]="account.isPrimary">
+              <div class="item-icon" style="background: rgba(13, 148, 136, 0.12); color: var(--ion-color-primary)">
+                <ion-icon name="card"></ion-icon>
+              </div>
+              <div class="item-body">
+                <div class="item-title">
+                  {{ account.type }} <span class="primary-tag" *ngIf="account.isPrimary">Primary</span>
+                </div>
+                <div class="item-subtitle">{{ account.details }}</div>
+              </div>
+              <span class="status-badge" [class.success]="account.verified" [class.warning]="!account.verified">
+                {{ account.verified ? 'Verified' : 'Pending' }}
+              </span>
+            </div>
+            <div class="empty-state" *ngIf="payoutAccounts.length === 0">
+              <ion-icon name="card"></ion-icon>
+              <p>No payout accounts linked yet.</p>
+            </div>
           </ion-card-content>
         </ion-card>
 
+        <h2 class="section-heading">Request Withdrawal</h2>
         <ion-card>
-          <ion-card-header>
-            <ion-card-title>Request Withdrawal</ion-card-title>
-          </ion-card-header>
           <ion-card-content>
             <ion-item>
               <ion-label position="floating">Amount (₹)</ion-label>
               <ion-input type="number" [(ngModel)]="withdrawalAmount"></ion-input>
             </ion-item>
+            <p class="withdrawal-hint" *ngIf="withdrawalAmount > availableBalance">
+              Amount exceeds your available balance.
+            </p>
             <ion-button expand="block" [disabled]="!withdrawalAmount || withdrawalAmount > availableBalance">
               <ion-icon slot="start" name="arrow-up"></ion-icon>
               Withdraw ₹{{ withdrawalAmount || 0 }}
@@ -113,20 +120,22 @@ import { wallet, card, checkmarkCircle, arrowUp } from 'ionicons/icons';
           </ion-card-content>
         </ion-card>
 
+        <h2 class="section-heading">Transaction History</h2>
         <ion-card>
-          <ion-card-header>
-            <ion-card-title>Transaction History</ion-card-title>
-          </ion-card-header>
           <ion-card-content>
-            <div class="transaction-item" *ngFor="let tx of transactions">
-              <div class="tx-icon success">
+            <div class="list-item-card" *ngFor="let tx of transactions">
+              <div class="item-icon" style="background: rgba(22, 163, 74, 0.12); color: var(--ion-color-success)">
                 <ion-icon name="checkmark-circle"></ion-icon>
               </div>
-              <div class="tx-details">
-                <h4>{{ tx.description }}</h4>
-                <p>{{ tx.date }}</p>
+              <div class="item-body">
+                <div class="item-title">{{ tx.description }}</div>
+                <div class="item-subtitle">{{ tx.date }}</div>
               </div>
-              <ion-label color="success">₹{{ tx.amount.toLocaleString() }}</ion-label>
+              <div class="tx-amount">₹{{ tx.amount.toLocaleString() }}</div>
+            </div>
+            <div class="empty-state" *ngIf="transactions.length === 0">
+              <ion-icon name="wallet"></ion-icon>
+              <p>No transactions yet.</p>
             </div>
           </ion-card-content>
         </ion-card>
@@ -134,70 +143,68 @@ import { wallet, card, checkmarkCircle, arrowUp } from 'ionicons/icons';
     </ion-content>
   `,
   styles: [`
-    .container {
-      padding: 20px;
-      max-width: 600px;
-      margin: 0 auto;
-    }
     .balance-card {
       text-align: center;
-      background: linear-gradient(135deg, var(--ion-color-success) 0%, var(--ion-color-tertiary) 100%);
-      color: white;
+      background: linear-gradient(135deg, #0f766e 0%, var(--ion-color-primary) 55%, #0284c7 100%);
+      color: #ffffff;
+      border: none;
     }
-    .balance-card ion-icon {
-      color: white;
+    .balance-icon-wrap {
+      width: 52px;
+      height: 52px;
+      border-radius: 14px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(255, 255, 255, 0.18);
+      color: #ffffff;
+      font-size: 26px;
+      margin-bottom: 12px;
     }
-    .balance-card ion-card-title {
-      color: white;
-    }
-    .balance {
-      font-size: 2.5rem;
-      font-weight: bold;
-      display: block;
-      margin-bottom: 8px;
+    .balance-value {
+      font-size: 2.2rem;
+      font-weight: 800;
+      color: #ffffff;
+      line-height: 1.2;
     }
     .balance-subtitle {
-      color: rgba(255, 255, 255, 0.8);
-      margin: 0;
+      color: rgba(255, 255, 255, 0.85);
+      margin: 4px 0 0;
+      font-size: 0.9rem;
+    }
+    .section-heading {
+      font-size: 1.1rem;
+      margin: 28px 0 12px;
     }
     ion-item {
       margin-bottom: 8px;
     }
-    ion-item.primary {
-      background: var(--ion-color-light);
+    .list-item-card.primary {
+      background: rgba(13, 148, 136, 0.06);
+      border-radius: var(--brand-radius);
+      padding-left: 12px;
+      padding-right: 12px;
     }
-    .transaction-item {
-      display: flex;
-      align-items: center;
-      gap: 16px;
-      padding: 12px 0;
-      border-bottom: 1px solid var(--ion-color-light);
+    .primary-tag {
+      display: inline-block;
+      margin-left: 6px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      background: rgba(13, 148, 136, 0.12);
+      color: var(--ion-color-primary);
+      vertical-align: middle;
     }
-    .transaction-item:last-child {
-      border-bottom: none;
+    .tx-amount {
+      font-weight: 700;
+      color: var(--ion-color-success);
+      white-space: nowrap;
     }
-    .tx-icon {
-      width: 40px;
-      height: 40px;
-      border-radius: 50%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-    .tx-icon.success {
-      background: var(--ion-color-success);
-      color: white;
-    }
-    .tx-details {
-      flex: 1;
-    }
-    .tx-details h4 {
-      margin: 0 0 4px 0;
-    }
-    .tx-details p {
-      margin: 0;
-      color: var(--ion-color-medium);
-      font-size: 0.9em;
+    .withdrawal-hint {
+      margin: 0 0 12px;
+      color: var(--ion-color-danger);
+      font-size: 0.85rem;
     }
   `]
 })

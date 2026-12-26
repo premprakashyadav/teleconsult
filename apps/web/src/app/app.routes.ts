@@ -1,4 +1,6 @@
 import { Routes } from '@angular/router';
+import { roleGuard } from './guards/role.guard';
+import { adminGuard } from './guards/admin.guard';
 
 export const routes: Routes = [
   {
@@ -36,22 +38,22 @@ export const routes: Routes = [
   {
     path: 'doctor',
     loadChildren: () => import('./doctor/doctor.routes').then(m => m.DOCTOR_ROUTES),
-    canActivate: () => import('./guards/role.guard').then(m => m.roleGuard(['DOCTOR']))
+    canActivate: [roleGuard(['DOCTOR'])]
   },
   {
     path: 'clinic',
     loadChildren: () => import('./clinic/clinic.routes').then(m => m.CLINIC_ROUTES),
-    canActivate: () => import('./guards/role.guard').then(m => m.roleGuard(['CLINIC']))
+    canActivate: [roleGuard(['CLINIC'])]
   },
   {
     path: 'patient',
     loadChildren: () => import('./patient/patient.routes').then(m => m.PATIENT_ROUTES),
-    canActivate: () => import('./guards/role.guard').then(m => m.roleGuard(['PATIENT']))
+    canActivate: [roleGuard(['PATIENT'])]
   },
   {
     path: 'admin',
     loadChildren: () => import('./admin/admin.routes').then(m => m.ADMIN_ROUTES),
-    canActivate: () => import('./guards/admin.guard').then(m => m.adminGuard())
+    canActivate: [adminGuard()]
   },
   {
     path: '**',

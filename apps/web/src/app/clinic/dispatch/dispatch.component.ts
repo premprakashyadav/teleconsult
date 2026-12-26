@@ -1,9 +1,9 @@
 import { Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { IonContent, IonHeader, IonToolbar, IonTitle, IonCard, IonCardHeader, IonCardTitle, IonCardContent, IonStepper, IonStep, IonButton, IonItem, IonLabel, IonInput, IonTextarea, IonSelect, IonSelectOption, IonList, IonIcon, IonGrid, IonRow, IonCol, IonChip, IonBadge, IonRadioGroup, IonRadio, IonCheckbox } from '@ionic/angular/standalone';
+import { FormBuilder, FormGroup, ReactiveFormsModule, FormsModule, Validators } from '@angular/forms';
+import { IonContent, IonHeader, IonToolbar, IonTitle, IonCard, IonCardHeader, IonCardTitle, IonCardContent, IonButton, IonItem, IonLabel, IonInput, IonTextarea, IonSelect, IonSelectOption, IonIcon, IonGrid, IonRow, IonCol, IonChip, IonRadioGroup, IonRadio, IonCheckbox } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { documentText, medical, checkmarkCircle, send, camera, arrowBack, arrowForward } from 'ionicons/icons';
+import { documentText, medical, checkmarkCircle, send, camera, arrowBack, arrowForward, close, star, cash } from 'ionicons/icons';
 
 export interface Doctor {
   id: string;
@@ -28,23 +28,39 @@ export interface PatientData {
 @Component({
   selector: 'app-dispatch',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, IonContent, IonHeader, IonToolbar, IonTitle, IonCard, IonCardHeader, IonCardTitle, IonCardContent, IonStepper, IonStep, IonButton, IonItem, IonLabel, IonInput, IonTextarea, IonSelect, IonSelectOption, IonList, IonIcon, IonGrid, IonRow, IonCol, IonChip, IonBadge, IonRadioGroup, IonRadio, IonCheckbox],
+  imports: [CommonModule, ReactiveFormsModule, FormsModule, IonContent, IonHeader, IonToolbar, IonTitle, IonCard, IonCardHeader, IonCardTitle, IonCardContent, IonButton, IonItem, IonLabel, IonInput, IonTextarea, IonSelect, IonSelectOption, IonIcon, IonGrid, IonRow, IonCol, IonChip, IonRadioGroup, IonRadio, IonCheckbox],
   template: `
+    <ion-header collapse="condense">
+      <ion-toolbar>
+        <ion-title>New Consultation Dispatch</ion-title>
+      </ion-toolbar>
+    </ion-header>
     <ion-content [fullscreen]="true">
-      <ion-header collapse="condense">
-        <ion-toolbar>
-          <ion-title>New Consultation Dispatch</ion-title>
-        </ion-toolbar>
-      </ion-header>
+      <div class="page-container dispatch-container">
+        <div class="page-header">
+          <h1>Dispatch Consultation</h1>
+          <p>Complete the steps below to send a consultation request to a doctor.</p>
+        </div>
 
-      <div class="container">
-        <ion-stepper [linear]="true" #stepper>
+        <div class="wizard-steps">
+          <button type="button" class="wizard-step" *ngFor="let label of wizardLabels; let i = index"
+                  [class.active]="currentStep === i + 1" [class.completed]="isStepCompleted(i + 1)"
+                  (click)="goToStep(i + 1)">
+            <span class="wizard-dot">
+              <ion-icon *ngIf="isStepCompleted(i + 1)" name="checkmark-circle"></ion-icon>
+              <span *ngIf="!isStepCompleted(i + 1)">{{ i + 1 }}</span>
+            </span>
+            <span class="wizard-label">{{ label }}</span>
+          </button>
+        </div>
+
+        <div class="dispatch-wizard">
           <!-- Step 1: Intake -->
-          <ion-step [label]="'Patient Intake'" [completed]="step1Complete">
-            <ion-card>
+          <div *ngIf="currentStep === 1" class="wizard-panel">
+            <ion-card class="step-card">
               <ion-card-header>
                 <ion-card-title>
-                  <ion-icon name="document-text" color="primary"></ion-icon>
+                  <span class="step-title-icon"><ion-icon name="document-text"></ion-icon></span>
                   Patient Information
                 </ion-card-title>
               </ion-card-header>
@@ -62,13 +78,13 @@ export interface PatientData {
 
                   <ion-grid>
                     <ion-row>
-                      <ion-col size="6">
+                      <ion-col size="12" size-md="6">
                         <ion-item>
                           <ion-label position="floating">Age</ion-label>
                           <ion-input type="number" formControlName="age"></ion-input>
                         </ion-item>
                       </ion-col>
-                      <ion-col size="6">
+                      <ion-col size="12" size-md="6">
                         <ion-item>
                           <ion-label position="floating">Gender</ion-label>
                           <ion-select formControlName="gender">
@@ -132,24 +148,26 @@ export interface PatientData {
               </ion-card-content>
             </ion-card>
 
-            <ion-button (click)="nextStep()" [disabled]="!intakeForm.valid">
-              Next: Select Doctor
-              <ion-icon slot="end" name="arrow-forward"></ion-icon>
-            </ion-button>
-          </ion-step>
+            <div class="step-actions">
+              <ion-button expand="block" (click)="nextStep()" [disabled]="!intakeForm.valid">
+                Next: Select Doctor
+                <ion-icon slot="end" name="arrow-forward"></ion-icon>
+              </ion-button>
+            </div>
+          </div>
 
           <!-- Step 2: Select Doctor -->
-          <ion-step [label]="'Select Doctor'" [completed]="step2Complete">
-            <ion-card>
+          <div *ngIf="currentStep === 2" class="wizard-panel">
+            <ion-card class="step-card">
               <ion-card-header>
                 <ion-card-title>
-                  <ion-icon name="medical" color="secondary"></ion-icon>
+                  <span class="step-title-icon"><ion-icon name="medical"></ion-icon></span>
                   Available Doctors
                 </ion-card-title>
               </ion-card-header>
               <ion-card-content>
                 <ion-radio-group [(ngModel)]="selectedDoctorId">
-                  <ion-card *ngFor="let doctor of availableDoctors" class="doctor-card" [class.selected]="selectedDoctorId === doctor.id">
+                  <ion-card *ngFor="let doctor of availableDoctors" class="doctor-card" [class.selected]="selectedDoctorId === doctor.id" button (click)="selectedDoctorId = doctor.id">
                     <ion-card-content>
                       <ion-item lines="none">
                         <ion-radio [value]="doctor.id" slot="start"></ion-radio>
@@ -157,7 +175,7 @@ export interface PatientData {
                           <h2>{{ doctor.name }}</h2>
                           <p>{{ doctor.specialization }}</p>
                         </ion-label>
-                        <ion-badge color="success" slot="end">{{ doctor.availability }}</ion-badge>
+                        <span class="availability-badge">{{ doctor.availability }}</span>
                       </ion-item>
                       <div class="doctor-details">
                         <div class="detail-item">
@@ -180,19 +198,19 @@ export interface PatientData {
                 <ion-icon slot="start" name="arrow-back"></ion-icon>
                 Back
               </ion-button>
-              <ion-button (click)="nextStep()" [disabled]="!selectedDoctorId">
+              <ion-button expand="block" (click)="nextStep()" [disabled]="!selectedDoctorId">
                 Next: Preview
                 <ion-icon slot="end" name="arrow-forward"></ion-icon>
               </ion-button>
             </div>
-          </ion-step>
+          </div>
 
           <!-- Step 3: Preview -->
-          <ion-step [label]="'Preview & Confirm'" [completed]="step3Complete">
-            <ion-card>
+          <div *ngIf="currentStep === 3" class="wizard-panel">
+            <ion-card class="step-card">
               <ion-card-header>
                 <ion-card-title>
-                  <ion-icon name="checkmark-circle" color="tertiary"></ion-icon>
+                  <span class="step-title-icon"><ion-icon name="checkmark-circle"></ion-icon></span>
                   Consultation Summary
                 </ion-card-title>
               </ion-card-header>
@@ -251,23 +269,25 @@ export interface PatientData {
                 <ion-icon slot="start" name="arrow-back"></ion-icon>
                 Back
               </ion-button>
-              <ion-button (click)="confirmAndSend()" [disabled]="isSending">
+              <ion-button expand="block" (click)="confirmAndSend()" [disabled]="isSending">
                 <ion-icon slot="start" name="send"></ion-icon>
                 {{ isSending ? 'Sending...' : 'Confirm & Send' }}
               </ion-button>
             </div>
-          </ion-step>
+          </div>
 
           <!-- Step 4: Sent -->
-          <ion-step [label]="'Sent'">
+          <div *ngIf="currentStep === 4" class="wizard-panel">
             <ion-card class="success-card">
               <ion-card-content>
-                <ion-icon name="checkmark-circle" size="large" color="success"></ion-icon>
+                <div class="success-icon-wrap">
+                  <ion-icon name="checkmark-circle"></ion-icon>
+                </div>
                 <h2>Consultation Dispatched!</h2>
                 <p>Your consultation request has been sent to {{ selectedDoctor?.name }}.</p>
                 <div class="dispatch-details">
                   <p><strong>Consultation ID:</strong> {{ consultationId }}</p>
-                  <p><strong>Status:</strong> <ion-badge color="warning">Pending Doctor Acceptance</ion-badge></p>
+                  <p><strong>Status:</strong> <span class="status-badge warning">Pending Doctor Acceptance</span></p>
                   <p><strong>Estimated Response Time:</strong> Within 15 minutes</p>
                 </div>
                 <ion-button (click)="startNewDispatch()">
@@ -275,38 +295,121 @@ export interface PatientData {
                 </ion-button>
               </ion-card-content>
             </ion-card>
-          </ion-step>
-        </ion-stepper>
+          </div>
+        </div>
       </div>
     </ion-content>
   `,
   styles: [`
-    .container {
-      padding: 20px;
-      max-width: 800px;
-      margin: 0 auto;
+    .dispatch-container {
+      max-width: 860px;
+      padding-bottom: 40px;
+    }
+    .dispatch-wizard {
+      background: transparent;
+    }
+    .wizard-steps {
+      display: flex;
+      gap: 8px;
+      margin: 8px 0 24px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+    }
+    .wizard-step {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 16px;
+      border-radius: 999px;
+      border: 1px solid var(--brand-border);
+      background: var(--brand-surface);
+      color: var(--brand-muted);
+      font: inherit;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.2s ease;
+    }
+    .wizard-step.active {
+      border-color: var(--ion-color-primary);
+      background: rgba(13, 148, 136, 0.1);
+      color: var(--ion-color-primary);
+    }
+    .wizard-step.completed {
+      border-color: rgba(22, 163, 74, 0.4);
+      color: var(--ion-color-success);
+    }
+    .wizard-dot {
+      width: 26px;
+      height: 26px;
+      min-width: 26px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.78rem;
+      font-weight: 700;
+      background: var(--brand-surface-alt);
+      color: var(--brand-muted);
+    }
+    .wizard-step.active .wizard-dot {
+      background: var(--ion-color-primary);
+      color: #ffffff;
+    }
+    .wizard-step.completed .wizard-dot {
+      background: var(--ion-color-success);
+      color: #ffffff;
+    }
+    .wizard-dot ion-icon {
+      font-size: 18px;
+    }
+    .wizard-panel {
+      animation: wizard-fade 0.25s ease;
+    }
+    @keyframes wizard-fade {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .step-card {
+      margin: 0 0 16px;
+    }
+    .step-title-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: rgba(13, 148, 136, 0.12);
+      color: var(--ion-color-primary);
+      margin-right: 10px;
+      vertical-align: middle;
     }
     .ai-extract-banner {
       display: flex;
       align-items: center;
       gap: 12px;
-      padding: 12px;
-      background: var(--ion-color-light);
-      border-radius: 8px;
+      padding: 12px 16px;
+      background: rgba(13, 148, 136, 0.08);
+      border: 1px solid rgba(13, 148, 136, 0.2);
+      border-radius: var(--brand-radius);
       margin-bottom: 16px;
       color: var(--ion-color-primary);
-    }
-    ion-item {
-      margin-bottom: 8px;
+      font-size: 0.9rem;
     }
     .episode-section {
       margin: 16px 0;
-      padding: 12px;
-      background: var(--ion-color-light);
-      border-radius: 8px;
+      padding: 12px 16px;
+      background: var(--brand-surface);
+      border: 1px solid var(--brand-border);
+      border-radius: var(--brand-radius);
     }
     .attachments-section {
-      margin-top: 16px;
+      margin-top: 20px;
+    }
+    .attachments-section h4 {
+      margin: 0 0 10px;
     }
     .attachment-list {
       display: flex;
@@ -317,90 +420,140 @@ export interface PatientData {
     .doctor-card {
       margin-bottom: 12px;
       cursor: pointer;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .doctor-card:hover {
+      box-shadow: var(--brand-shadow);
     }
     .doctor-card.selected {
       border: 2px solid var(--ion-color-primary);
+      box-shadow: 0 0 0 4px rgba(13, 148, 136, 0.12);
     }
     .doctor-details {
       display: flex;
+      flex-wrap: wrap;
       gap: 16px;
-      margin-top: 8px;
+      margin-top: 10px;
       padding-left: 32px;
     }
     .detail-item {
       display: flex;
       align-items: center;
-      gap: 4px;
-      font-size: 0.9em;
+      gap: 6px;
+      font-size: 0.88rem;
+      color: var(--brand-muted);
+    }
+    .detail-item ion-icon {
+      color: var(--ion-color-warning);
+      font-size: 16px;
+    }
+    .detail-item ion-icon[name="cash"] {
+      color: var(--ion-color-primary);
+    }
+    .availability-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      background: rgba(22, 163, 74, 0.12);
+      color: var(--ion-color-success);
+      white-space: nowrap;
     }
     .step-actions {
       display: flex;
       gap: 12px;
-      margin-top: 16px;
-    }
-    .step-actions ion-button {
-      flex: 1;
+      margin-top: 8px;
     }
     .preview-section {
       margin-bottom: 24px;
       padding-bottom: 16px;
-      border-bottom: 1px solid var(--ion-color-light);
+      border-bottom: 1px solid var(--brand-border);
     }
     .preview-section:last-child {
       border-bottom: none;
     }
     .preview-section h4 {
-      margin-bottom: 12px;
-      color: var(--ion-color-primary);
+      margin: 0 0 10px;
+      font-size: 0.95rem;
+      color: var(--brand-ink);
     }
     .preview-section p {
       margin: 8px 0;
+      color: var(--brand-muted);
+    }
+    .preview-section strong {
+      color: var(--brand-ink);
     }
     .fee-section {
-      background: var(--ion-color-light);
+      background: var(--brand-surface);
+      border: 1px solid var(--brand-border);
+      border-radius: var(--brand-radius);
       padding: 16px;
-      border-radius: 8px;
     }
     .fee-breakdown {
-      margin-top: 12px;
+      margin-top: 8px;
     }
     .fee-row {
       display: flex;
       justify-content: space-between;
       padding: 8px 0;
+      color: var(--brand-muted);
     }
     .fee-row.total {
-      font-weight: bold;
-      font-size: 1.1em;
-      border-top: 1px solid var(--ion-color-medium);
+      font-weight: 700;
+      font-size: 1.05rem;
+      color: var(--brand-ink);
+      border-top: 1px solid var(--brand-border);
       margin-top: 8px;
       padding-top: 12px;
     }
     .success-card {
       text-align: center;
-      padding: 40px 20px;
+      padding: 32px 20px;
     }
-    .success-card ion-icon {
-      font-size: 64px;
+    .success-icon-wrap {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
+      background: rgba(22, 163, 74, 0.12);
       margin-bottom: 16px;
+    }
+    .success-icon-wrap ion-icon {
+      font-size: 48px;
+      color: var(--ion-color-success);
     }
     .success-card h2 {
       color: var(--ion-color-success);
       margin-bottom: 8px;
     }
+    .success-card p {
+      color: var(--brand-muted);
+    }
     .dispatch-details {
       margin: 24px 0;
       text-align: left;
+      background: var(--brand-surface);
+      border: 1px solid var(--brand-border);
+      border-radius: var(--brand-radius);
+      padding: 16px;
     }
     .dispatch-details p {
       margin: 12px 0;
+      color: var(--brand-muted);
+    }
+    .dispatch-details strong {
+      color: var(--brand-ink);
     }
   `]
 })
 export class DispatchComponent {
-  step1Complete = false;
-  step2Complete = false;
-  step3Complete = false;
+  currentStep = 1;
+  wizardLabels = ['Patient Intake', 'Select Doctor', 'Preview & Confirm', 'Sent'];
   selectedDoctorId = '';
   isSending = false;
   consultationId = '';
@@ -458,7 +611,7 @@ export class DispatchComponent {
       }
     });
 
-    addIcons({ documentText, medical, checkmarkCircle, send, camera, arrowBack, arrowForward });
+    addIcons({ documentText, medical, checkmarkCircle, send, camera, arrowBack, arrowForward, close, star, cash });
   }
 
   get selectedDoctor(): Doctor | undefined {
@@ -491,23 +644,25 @@ export class DispatchComponent {
     this.attachments = this.attachments.filter(f => f !== file);
   }
 
+  isStepCompleted(step: number): boolean {
+    return this.currentStep > step;
+  }
+
+  goToStep(step: number) {
+    if (step < this.currentStep || (step === this.currentStep + 1 && step <= 3)) {
+      this.currentStep = step;
+    }
+  }
+
   nextStep() {
-    if (this.step1Complete && this.step2Complete) {
-      this.step3Complete = true;
-    } else if (this.step1Complete) {
-      this.step2Complete = true;
-    } else {
-      this.step1Complete = true;
+    if (this.currentStep < 4) {
+      this.currentStep++;
     }
   }
 
   prevStep() {
-    if (this.step3Complete) {
-      this.step3Complete = false;
-    } else if (this.step2Complete) {
-      this.step2Complete = false;
-    } else {
-      this.step1Complete = false;
+    if (this.currentStep > 1) {
+      this.currentStep--;
     }
   }
 
@@ -516,14 +671,12 @@ export class DispatchComponent {
     setTimeout(() => {
       this.consultationId = `CONS-${Date.now()}`;
       this.isSending = false;
-      this.nextStep();
+      this.currentStep = 4;
     }, 1500);
   }
 
   startNewDispatch() {
-    this.step1Complete = false;
-    this.step2Complete = false;
-    this.step3Complete = false;
+    this.currentStep = 1;
     this.selectedDoctorId = '';
     this.intakeForm.reset();
     this.attachments = [];
