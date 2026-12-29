@@ -330,13 +330,11 @@ export class AccountDeletionComponent {
   }
 
   confirmDeletion() {
-    console.log('Account deletion requested for:', this.deletionForm.value.email);
     this.showSuccessToast = true;
     this.deletionForm.reset();
   }
 
   requestExport() {
-    console.log('Data export requested');
     this.showExportToast = true;
   }
 }

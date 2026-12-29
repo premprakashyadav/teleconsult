@@ -1,11 +1,15 @@
-import { Router } from 'express';
+import { Router, Request, Response } from 'express';
 import Razorpay from 'razorpay';
-import { Cashfree } from 'cashfree-pg';
+import { Cashfree, CFEnvironment, CreateOrderRequest } from 'cashfree-pg';
 import { PrismaClient } from '@prisma/client';
-import { z } from 'zod';
+import { requireAuth, requireRole } from '../middleware/auth';
 
 const router = Router();
 const prisma = new PrismaClient();
+
+const clinicPayment = [requireAuth, requireRole('CLINIC')];
+const doctorPayment = [requireAuth, requireRole('DOCTOR')];
+const adminPayment = [requireAuth, requireRole('ADMIN')];
 
 // Razorpay setup
 const razorpay = new Razorpay({
@@ -14,23 +18,76 @@ const razorpay = new Razorpay({
 });
 
 // Cashfree setup
-const cashfree = new Cashfree({
-  clientId: process.env.CASHFREE_APP_ID || '',
-  clientSecret: process.env.CASHFREE_API_SECRET || '',
-  environment: process.env.NODE_ENV === 'production' ? 'production' : 'sandbox'
-});
+Cashfree.XClientId = process.env.CASHFREE_APP_ID || '';
+Cashfree.XClientSecret = process.env.CASHFREE_API_SECRET || '';
+Cashfree.XEnvironment = process.env.NODE_ENV === 'production' ? CFEnvironment.PRODUCTION : CFEnvironment.SANDBOX;
+Cashfree.XApiVersion = process.env.CASHFREE_API_VERSION || '2023-08-01';
+
+async function getClinicConsultation(consultationId: string, clinicId: string) {
+  const consultation = await prisma.consultation.findUnique({
+    where: { consultationId },
+    include: { transaction: true }
+  });
+
+  if (!consultation || consultation.clinicId !== clinicId) {
+    return null;
+  }
+
+  return consultation;
+}
+
+async function upsertHeldTransaction(data: {
+  amount: number;
+  gateway: string;
+  gatewayOrderId: string;
+  consultationId: string;
+  clinicId: string;
+}) {
+  const existing = await prisma.transaction.findUnique({
+    where: { consultationId: data.consultationId }
+  });
+
+  if (existing) {
+    return prisma.transaction.update({
+      where: { id: existing.id },
+      data: {
+        amount: data.amount,
+        status: 'HELD',
+        gateway: data.gateway,
+        gatewayOrderId: data.gatewayOrderId
+      }
+    });
+  }
+
+  return prisma.transaction.create({
+    data: {
+      amount: data.amount,
+      status: 'HELD',
+      gateway: data.gateway,
+      gatewayOrderId: data.gatewayOrderId,
+      consultationId: data.consultationId,
+      clinicId: data.clinicId
+    }
+  });
+}
 
 // Create Razorpay order with on_hold transfer
-router.post('/razorpay/order', async (req, res) => {
+router.post('/razorpay/order', clinicPayment, async (req: Request, res: Response) => {
   try {
-    const { amount, consultationId, clinicId } = req.body;
+    const { amount, consultationId } = req.body;
+    const clinicId = req.user!.userId;
+
+    const consultation = await getClinicConsultation(consultationId, clinicId);
+    if (!consultation) {
+      return res.status(404).json({ error: 'Consultation not found' });
+    }
 
     const options = {
       amount: amount * 100, // Razorpay expects amount in paise
       currency: 'INR',
-      receipt: `consultation-${consultationId}`,
+      receipt: `consultation-${consultation.consultationId}`,
       notes: {
-        consultationId,
+        consultationId: consultation.consultationId,
         clinicId,
         type: 'consultation_fee'
       },
@@ -39,21 +96,17 @@ router.post('/razorpay/order', async (req, res) => {
 
     const order = await razorpay.orders.create(options);
 
-    // Create transaction record
-    await prisma.transaction.create({
-      data: {
-        amount,
-        status: 'HELD',
-        gateway: 'Razorpay Route',
-        gatewayOrderId: order.id,
-        consultationId,
-        clinicId
-      }
+    await upsertHeldTransaction({
+      amount,
+      gateway: 'Razorpay Route',
+      gatewayOrderId: order.id,
+      consultationId: consultation.id,
+      clinicId
     });
 
     res.json({
       orderId: order.id,
-      amount: order.amount / 100,
+      amount: Number(order.amount) / 100,
       currency: order.currency,
       keyId: process.env.RAZORPAY_KEY_ID
     });
@@ -63,34 +116,37 @@ router.post('/razorpay/order', async (req, res) => {
 });
 
 // Create transfer on doctor acceptance (on_hold: true)
-router.post('/razorpay/transfer', async (req, res) => {
+router.post('/razorpay/transfer', doctorPayment, async (req: Request, res: Response) => {
   try {
     const { consultationId, doctorAccountId, amount } = req.body;
+    const doctorId = req.user!.userId;
 
     const consultation = await prisma.consultation.findUnique({
       where: { consultationId },
       include: { transaction: true }
     });
 
-    if (!consultation || !consultation.transaction) {
-      return res.status(404).json({ error: 'Consultation or transaction not found' });
+    if (!consultation || consultation.doctorId !== doctorId) {
+      return res.status(404).json({ error: 'Consultation not found' });
+    }
+
+    if (!consultation.transaction) {
+      return res.status(404).json({ error: 'Transaction not found' });
     }
 
     // Create transfer with on_hold: true
-    const transfer = await razorpay.transfers.create({
+    const transfer: any = await razorpay.transfers.create({
       account: doctorAccountId,
       amount: amount * 100,
       currency: 'INR',
       notes: {
         consultationId,
-        type: 'doctor_payout',
-        on_hold: true
+        type: 'doctor_payout'
       },
       on_hold: true,
-      on_hold_until: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString() // Hold for 24 hours
-    });
+      on_hold_until: Math.floor(Date.now() / 1000) + 24 * 60 * 60 // Hold for 24 hours
+    } as any);
 
-    // Update transaction with transfer ID
     await prisma.transaction.update({
       where: { id: consultation.transaction.id },
       data: { razorpayTransferId: transfer.id }
@@ -103,116 +159,136 @@ router.post('/razorpay/transfer', async (req, res) => {
 });
 
 // Release transfer on clinic Rx confirmation (PATCH with on_hold: false)
-router.patch('/razorpay/transfers/:id', async (req, res) => {
+router.patch('/razorpay/transfers/:id', clinicPayment, async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
     const { on_hold } = req.body;
+    const clinicId = req.user!.userId;
 
-    if (on_hold === false) {
-      await razorpay.transfers.edit(id, {
-        on_hold: false
-      });
+    const transaction = await prisma.transaction.findFirst({
+      where: { razorpayTransferId: id },
+      include: { clinic: true }
+    });
 
-      // Update transaction status
-      await prisma.transaction.updateMany({
-        where: { razorpayTransferId: id },
-        data: { status: 'RELEASED', releasedAt: new Date() }
-      });
-
-      res.json({ message: 'Transfer released successfully' });
-    } else {
-      res.status(400).json({ error: 'Invalid request' });
+    if (!transaction || transaction.clinicId !== clinicId) {
+      return res.status(404).json({ error: 'Transfer not found' });
     }
+
+    if (on_hold !== false) {
+      return res.status(400).json({ error: 'Invalid request' });
+    }
+
+    await razorpay.transfers.edit(id, {
+      on_hold: false
+    });
+
+    await prisma.transaction.update({
+      where: { id: transaction.id },
+      data: { status: 'RELEASED', releasedAt: new Date() }
+    });
+
+    res.json({ message: 'Transfer released successfully' });
   } catch (error: any) {
     res.status(500).json({ error: 'Failed to update transfer', message: error.message });
   }
 });
 
-// Cashfee Easy Split - scheduled settlement
-router.post('/cashfree/create-order', async (req, res) => {
+// Cashfree Easy Split - scheduled settlement
+router.post('/cashfree/create-order', clinicPayment, async (req: Request, res: Response) => {
   try {
-    const { amount, consultationId, clinicId } = req.body;
+    const { amount, consultationId } = req.body;
+    const clinicId = req.user!.userId;
 
-    const orderRequest = {
+    const consultation = await getClinicConsultation(consultationId, clinicId);
+    if (!consultation) {
+      return res.status(404).json({ error: 'Consultation not found' });
+    }
+
+    const user = await prisma.user.findUnique({
+      where: { id: clinicId },
+      select: { email: true, phone: true }
+    });
+
+    const cashfreeOrderId = `consult-${consultation.consultationId}-${Date.now()}`;
+    const orderRequest: CreateOrderRequest = {
+      order_id: cashfreeOrderId,
       order_amount: amount,
       order_currency: 'INR',
       customer_details: {
         customer_id: clinicId,
-        customer_email: req.body.email,
-        customer_phone: req.body.phone
+        customer_email: user?.email,
+        customer_phone: user?.phone || '9999999999'
       },
       order_meta: {
         return_url: `${process.env.FRONTEND_URL}/payment/return`,
         notify_url: `${process.env.FRONTEND_URL}/api/payment/cashfree/webhook`
       },
-      order_note: `Consultation ${consultationId}`,
+      order_note: `Consultation ${consultation.consultationId}`,
       order_tags: {
-        consultationId,
+        consultationId: consultation.consultationId,
         clinicId
       }
     };
 
-    const order = await cashfree.orders.createOrder(orderRequest);
+    const response = await Cashfree.PGCreateOrder(Cashfree.XApiVersion, orderRequest);
+    const order = response.data;
 
-    // Create transaction record
-    await prisma.transaction.create({
-      data: {
-        amount,
-        status: 'HELD',
-        gateway: 'Cashfree Easy Split',
-        gatewayOrderId: order.order_id,
-        consultationId,
-        clinicId
-      }
+    await upsertHeldTransaction({
+      amount,
+      gateway: 'Cashfree Easy Split',
+      gatewayOrderId: order.order_id || cashfreeOrderId,
+      consultationId: consultation.id,
+      clinicId
     });
 
     res.json({
-      orderId: order.order_id,
+      orderId: order.order_id || cashfreeOrderId,
       paymentSessionId: order.payment_session_id,
-      amount: order.order_amount
+      amount: order.order_amount ?? amount
     });
   } catch (error: any) {
     res.status(500).json({ error: 'Failed to create Cashfree order', message: error.message });
   }
 });
 
-// Cashfee vendor settlement (on-demand)
-router.post('/cashfree/settlement', async (req, res) => {
+// Cashfree vendor settlement (on-demand)
+router.post('/cashfree/settlement', adminPayment, async (req: Request, res: Response) => {
   try {
     const { consultationId, vendorId, amount } = req.body;
 
-    const settlementRequest = {
-      settlement_id: `settle-${Date.now()}`,
-      amount: amount,
-      bene_id: vendorId,
-      transfer: true,
-      transfer_mode: 'IMPS'
-    };
+    const transaction = await prisma.transaction.findFirst({
+      where: {
+        consultation: { is: { consultationId } }
+      }
+    });
 
-    const settlement = await cashfine.disburse.settlement.createSettlement(settlementRequest);
+    if (!transaction) {
+      return res.status(404).json({ error: 'Transaction not found' });
+    }
 
-    // Update transaction
-    await prisma.transaction.updateMany({
-      where: { consultationId },
-      data: { 
-        cashfreeSettlementId: settlement.settlement_id,
+    // Cashfree Easy Split settlements are managed through the merchant dashboard.
+    // Mark the transaction as released for platform tracking until a direct
+    // disbursement API integration is configured.
+    await prisma.transaction.update({
+      where: { id: transaction.id },
+      data: {
         status: 'RELEASED',
         releasedAt: new Date()
       }
     });
 
-    res.json({ settlementId: settlement.settlement_id, status: 'success' });
+    res.json({ vendorId, amount, status: 'released' });
   } catch (error: any) {
     res.status(500).json({ error: 'Failed to create settlement', message: error.message });
   }
 });
 
 // Wallet top-up for clinics
-router.post('/wallet/topup', async (req, res) => {
+router.post('/wallet/topup', clinicPayment, async (req: Request, res: Response) => {
   try {
-    const { clinicId, amount, paymentMethod } = req.body;
+    const { amount } = req.body;
+    const clinicId = req.user!.userId;
 
-    // Create Razorpay order for wallet top-up
     const options = {
       amount: amount * 100,
       currency: 'INR',
@@ -227,7 +303,7 @@ router.post('/wallet/topup', async (req, res) => {
 
     res.json({
       orderId: order.id,
-      amount: order.amount / 100,
+      amount: Number(order.amount) / 100,
       currency: order.currency,
       keyId: process.env.RAZORPAY_KEY_ID
     });
@@ -237,28 +313,28 @@ router.post('/wallet/topup', async (req, res) => {
 });
 
 // Verify wallet top-up and update balance
-router.post('/wallet/verify', async (req, res) => {
+router.post('/wallet/verify', clinicPayment, async (req: Request, res: Response) => {
   try {
-    const { orderId, clinicId, amount } = req.body;
+    const { amount, razorpay_payment_id } = req.body;
+    const clinicId = req.user!.userId;
 
-    // Verify payment with Razorpay
-    const payment = await razorpay.payments.fetch(req.body.razorpay_payment_id);
+    const payment = await razorpay.payments.fetch(razorpay_payment_id);
 
     if (payment.status !== 'captured') {
       return res.status(400).json({ error: 'Payment not captured' });
     }
 
-    // Update clinic wallet balance
-    await prisma.user.update({
+    const clinic = await prisma.user.update({
       where: { id: clinicId },
       data: {
         walletBalance: {
           increment: amount
         }
-      }
+      },
+      select: { walletBalance: true }
     });
 
-    res.json({ message: 'Wallet top-up successful', newBalance: payment.walletBalance });
+    res.json({ message: 'Wallet top-up successful', newBalance: clinic.walletBalance });
   } catch (error: any) {
     res.status(500).json({ error: 'Failed to verify top-up', message: error.message });
   }

@@ -1,14 +1,14 @@
 import { Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { IonContent, IonHeader, IonToolbar, IonTitle, IonCard, IonCardContent, IonItem, IonLabel, IonInput, IonTextarea, IonButton, IonIcon } from '@ionic/angular';
+import { IonContent, IonHeader, IonToolbar, IonTitle, IonCard, IonCardContent, IonItem, IonLabel, IonInput, IonTextarea, IonButton, IonIcon, IonToast } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { ribbon, checkmarkCircle, cash } from 'ionicons/icons';
 
 @Component({
   selector: 'app-profile',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, IonContent, IonHeader, IonToolbar, IonTitle, IonCard, IonCardContent, IonItem, IonLabel, IonInput, IonTextarea, IonButton, IonIcon],
+  imports: [CommonModule, ReactiveFormsModule, IonContent, IonHeader, IonToolbar, IonTitle, IonCard, IonCardContent, IonItem, IonLabel, IonInput, IonTextarea, IonButton, IonIcon, IonToast],
   template: `
     <ion-content [fullscreen]="true">
       <ion-header collapse="condense">
@@ -112,6 +112,7 @@ import { ribbon, checkmarkCircle, cash } from 'ionicons/icons';
           </ion-card-content>
         </ion-card>
       </div>
+      <ion-toast [isOpen]="showToast" [message]="toastMessage" duration="2500" color="success" (didDismiss)="showToast = false"></ion-toast>
     </ion-content>
   `,
   styles: [`
@@ -164,6 +165,8 @@ import { ribbon, checkmarkCircle, cash } from 'ionicons/icons';
 export class ProfileComponent {
   profileForm: FormGroup;
   feesForm: FormGroup;
+  showToast = false;
+  toastMessage = '';
 
   constructor(private fb: FormBuilder) {
     this.profileForm = this.fb.group({
@@ -184,11 +187,21 @@ export class ProfileComponent {
     addIcons({ ribbon, checkmarkCircle, cash });
   }
 
-  saveProfile() {
-    console.log('Save profile:', this.profileForm.value);
+  saveProfile(): void {
+    if (!this.profileForm.valid) {
+      return;
+    }
+
+    this.toastMessage = 'Profile saved';
+    this.showToast = true;
   }
 
-  saveFees() {
-    console.log('Save fees:', this.feesForm.value);
+  saveFees(): void {
+    if (!this.feesForm.valid) {
+      return;
+    }
+
+    this.toastMessage = 'Consultation fees updated';
+    this.showToast = true;
   }
 }

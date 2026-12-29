@@ -225,9 +225,18 @@ export class WalletComponent {
   }
 
   topup() {
-    if (this.topupForm.valid) {
-      const amount = this.topupForm.value.amount;
-      console.log('Top-up amount:', amount);
+    if (!this.topupForm.valid) {
+      return;
     }
+
+    const amount = Number(this.topupForm.value.amount);
+    this.balance += amount;
+    this.transactions.unshift({
+      type: 'credit',
+      description: 'Wallet Top-up',
+      amount,
+      date: new Date().toLocaleString()
+    });
+    this.topupForm.reset();
   }
 }

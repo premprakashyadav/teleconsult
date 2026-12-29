@@ -2,7 +2,7 @@ import { Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { IonIcon } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { medical, mail, call, location, logoInstagram, logoFacebook, logoLinkedin, logoYoutube } from 'ionicons/icons';
+import { medical, mail, call, location } from 'ionicons/icons';
 
 @Component({
   selector: 'app-marketing-footer',
@@ -17,12 +17,6 @@ import { medical, mail, call, location, logoInstagram, logoFacebook, logoLinkedi
             <span class="brand-name">Teleconsult<em>Hub</em></span>
           </div>
           <p>India's clinic-to-MBBS teleconsultation platform. Connecting clinics with verified medical professionals for secure, compliant video consultations.</p>
-          <div class="socials">
-            <a href="#" aria-label="Facebook"><ion-icon name="logo-facebook"></ion-icon></a>
-            <a href="#" aria-label="Instagram"><ion-icon name="logo-instagram"></ion-icon></a>
-            <a href="#" aria-label="LinkedIn"><ion-icon name="logo-linkedin"></ion-icon></a>
-            <a href="#" aria-label="YouTube"><ion-icon name="logo-youtube"></ion-icon></a>
-          </div>
         </div>
 
         <div class="footer-col">
@@ -185,6 +179,6 @@ export class MarketingFooterComponent {
   year = new Date().getFullYear();
 
   constructor() {
-    addIcons({ medical, mail, call, location, logoInstagram, logoFacebook, logoLinkedin, logoYoutube });
+    addIcons({ medical, mail, call, location });
   }
 }

@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterModule } from '@angular/router';
@@ -432,7 +432,8 @@ export class RegisterComponent {
   constructor(
     private fb: FormBuilder,
     private authService: AuthService,
-    private router: Router
+    private router: Router,
+    private cdr: ChangeDetectorRef
   ) {
     addIcons({ medkit, shieldCheckmark, lockClosed, briefcase, person, arrowBack });
     this.registerForm = this.fb.group({
@@ -465,14 +466,16 @@ export class RegisterComponent {
         next: () => {
           this.isLoading = false;
           this.showSuccess = true;
+          this.cdr.markForCheck();
           setTimeout(() => {
-            this.router.navigate(['/auth/login']);
+            this.router.navigateByUrl('/auth/login');
           }, 3000);
         },
         error: (error) => {
           this.isLoading = false;
-          this.errorMessage = error.message || 'Registration failed. Please try again.';
+          this.errorMessage = error.error?.error || error.error?.message || 'Registration failed. Please try again.';
           this.showError = true;
+          this.cdr.markForCheck();
         }
       });
     }

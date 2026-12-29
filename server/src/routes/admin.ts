@@ -1,11 +1,29 @@
-import { Router } from 'express';
+import { NextFunction, Request, Response, Router } from 'express';
 import { PrismaClient } from '@prisma/client';
+import { requireAuth, requireRole } from '../middleware/auth';
 
 const router = Router();
 const prisma = new PrismaClient();
 
+const adminOnly = [
+  requireAuth,
+  requireRole('ADMIN'),
+  async (req: Request, res: Response, next: NextFunction) => {
+    const user = await prisma.user.findUnique({
+      where: { id: req.user!.userId },
+      select: { mfaEnabled: true }
+    });
+
+    if (!user?.mfaEnabled) {
+      return res.status(403).json({ error: 'MFA enrollment required' });
+    }
+
+    next();
+  }
+];
+
 // Get dashboard stats
-router.get('/stats', async (req, res) => {
+router.get('/stats', adminOnly, async (req: Request, res: Response) => {
   try {
     const [doctors, clinics, consultations] = await Promise.all([
       prisma.user.count({ where: { role: 'DOCTOR' } }),
@@ -30,7 +48,7 @@ router.get('/stats', async (req, res) => {
 });
 
 // Get pending approvals
-router.get('/approvals', async (req, res) => {
+router.get('/approvals', adminOnly, async (req: Request, res: Response) => {
   try {
     const pendingDoctors = await prisma.user.findMany({
       where: { role: 'DOCTOR', isVerified: false }
@@ -47,7 +65,7 @@ router.get('/approvals', async (req, res) => {
 });
 
 // Approve doctor
-router.post('/approve-doctor/:id', async (req, res) => {
+router.post('/approve-doctor/:id', adminOnly, async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
     const user = await prisma.user.update({
@@ -62,7 +80,7 @@ router.post('/approve-doctor/:id', async (req, res) => {
         entityType: 'USER',
         entityId: id,
         newValue: { isVerified: true },
-        performedBy: req.body.adminId
+        performedBy: req.user!.userId
       }
     });
 
@@ -73,7 +91,7 @@ router.post('/approve-doctor/:id', async (req, res) => {
 });
 
 // Approve clinic
-router.post('/approve-clinic/:id', async (req, res) => {
+router.post('/approve-clinic/:id', adminOnly, async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
     const user = await prisma.user.update({
@@ -87,7 +105,7 @@ router.post('/approve-clinic/:id', async (req, res) => {
         entityType: 'USER',
         entityId: id,
         newValue: { isVerified: true },
-        performedBy: req.body.adminId
+        performedBy: req.user!.userId
       }
     });
 
@@ -98,7 +116,7 @@ router.post('/approve-clinic/:id', async (req, res) => {
 });
 
 // Get directory
-router.get('/directory', async (req, res) => {
+router.get('/directory', adminOnly, async (req: Request, res: Response) => {
   try {
     const users = await prisma.user.findMany({
       select: {
@@ -117,7 +135,7 @@ router.get('/directory', async (req, res) => {
 });
 
 // Get connection timeline
-router.get('/connection-timeline', async (req, res) => {
+router.get('/connection-timeline', adminOnly, async (req: Request, res: Response) => {
   try {
     const consultations = await prisma.consultation.findMany({
       include: { clinic: true, doctor: true },
@@ -132,7 +150,7 @@ router.get('/connection-timeline', async (req, res) => {
 });
 
 // Get escrow ledger
-router.get('/escrow-ledger', async (req, res) => {
+router.get('/escrow-ledger', adminOnly, async (req: Request, res: Response) => {
   try {
     const transactions = await prisma.transaction.findMany({
       include: { consultation: true, clinic: true },

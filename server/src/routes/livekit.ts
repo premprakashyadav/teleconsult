@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { RoomServiceClient, AccessToken } from 'livekit-server-sdk';
 import { PrismaClient } from '@prisma/client';
+import { requireAuth } from '../middleware/auth';
 
 const router = Router();
 const prisma = new PrismaClient();
@@ -11,12 +12,29 @@ const LIVEKIT_API_SECRET = process.env.LIVEKIT_API_SECRET || '';
 
 const livekitClient = new RoomServiceClient(LIVEKIT_URL, LIVEKIT_API_KEY, LIVEKIT_API_SECRET);
 
-// Generate LiveKit token for video consultation
-router.post('/token', async (req, res) => {
-  try {
-    const { consultationId, userId, role } = req.body;
+const VALID_STATUSES = ['PENDING', 'ACCEPTED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'] as const;
 
-    // Verify consultation exists and user is authorized
+function participantRole(userRole?: string): 'clinic' | 'doctor' | null {
+  if (userRole === 'CLINIC') {
+    return 'clinic';
+  }
+  if (userRole === 'DOCTOR') {
+    return 'doctor';
+  }
+  return null;
+}
+
+// Generate LiveKit token for video consultation
+router.post('/token', requireAuth, async (req, res) => {
+  try {
+    const { consultationId } = req.body;
+    const userId = req.user!.userId;
+    const role = participantRole(req.user!.role);
+
+    if (!role) {
+      return res.status(403).json({ error: 'Only clinic or doctor participants can join' });
+    }
+
     const consultation = await prisma.consultation.findUnique({
       where: { consultationId },
       include: { clinic: true, doctor: true }
@@ -26,8 +44,7 @@ router.post('/token', async (req, res) => {
       return res.status(404).json({ error: 'Consultation not found' });
     }
 
-    // Check authorization
-    const isAuthorized = 
+    const isAuthorized =
       (role === 'clinic' && consultation.clinicId === userId) ||
       (role === 'doctor' && consultation.doctorId === userId);
 
@@ -35,17 +52,15 @@ router.post('/token', async (req, res) => {
       return res.status(403).json({ error: 'Not authorized for this consultation' });
     }
 
-    // Check if consultation is in accepted or in_progress state
     if (consultation.status !== 'ACCEPTED' && consultation.status !== 'IN_PROGRESS') {
-      return res.status(400).json({ 
+      return res.status(400).json({
         error: 'Consultation not ready for video call',
-        status: consultation.status 
+        status: consultation.status
       });
     }
 
     const roomName = `consultation-${consultation.consultationId}`;
-    
-    // Create room if it doesn't exist
+
     try {
       await livekitClient.createRoom({
         name: roomName,
@@ -53,15 +68,11 @@ router.post('/token', async (req, res) => {
         maxParticipants: 2
       });
     } catch (error: any) {
-      // Room might already exist, continue
-      if (error.message?.includes('already exists')) {
-        // Continue
-      } else {
+      if (!error.message?.includes('already exists')) {
         throw error;
       }
     }
 
-    // Generate access token
     const accessToken = new AccessToken(LIVEKIT_API_KEY, LIVEKIT_API_SECRET, {
       identity: `${role}-${userId}`,
       name: role === 'doctor' ? 'Doctor' : 'Clinic'
@@ -77,14 +88,13 @@ router.post('/token', async (req, res) => {
 
     const token = await accessToken.toJwt();
 
-    // Update consultation with room info
     await prisma.consultation.update({
       where: { id: consultation.id },
       data: {
         liveKitRoomName: roomName,
         liveKitToken: token,
         status: 'IN_PROGRESS',
-        startedAt: new Date()
+        startedAt: consultation.startedAt ?? new Date()
       }
     });
 
@@ -99,9 +109,10 @@ router.post('/token', async (req, res) => {
 });
 
 // End consultation
-router.post('/end', async (req, res) => {
+router.post('/end', requireAuth, async (req, res) => {
   try {
-    const { consultationId, userId } = req.body;
+    const { consultationId } = req.body;
+    const userId = req.user!.userId;
 
     const consultation = await prisma.consultation.findUnique({
       where: { consultationId }
@@ -111,12 +122,10 @@ router.post('/end', async (req, res) => {
       return res.status(404).json({ error: 'Consultation not found' });
     }
 
-    // Verify user is doctor
     if (consultation.doctorId !== userId) {
       return res.status(403).json({ error: 'Only doctor can end consultation' });
     }
 
-    // Update consultation status
     await prisma.consultation.update({
       where: { id: consultation.id },
       data: {
@@ -125,7 +134,6 @@ router.post('/end', async (req, res) => {
       }
     });
 
-    // Close LiveKit room
     if (consultation.liveKitRoomName) {
       await livekitClient.deleteRoom(consultation.liveKitRoomName);
     }
@@ -136,27 +144,39 @@ router.post('/end', async (req, res) => {
   }
 });
 
-// Server-locked CONSULTING presence - reject manual CONSULTING status changes
-router.post('/set-status', async (req, res) => {
+// Update consultation status for authorized participants
+router.post('/set-status', requireAuth, async (req, res) => {
   try {
     const { consultationId, status } = req.body;
+    const userId = req.user!.userId;
+    const userRole = req.user!.role;
 
-    // Only allow status changes through signed webhooks or proper API flow
-    // Manual status changes to CONSULTING should be rejected
-    if (status === 'CONSULTING') {
-      return res.status(400).json({
-        error: 'Manual CONSULTING status changes are not allowed',
-        message: 'CONSULTING status is controlled by LiveKit signed webhooks only'
-      });
+    if (!VALID_STATUSES.includes(status)) {
+      return res.status(400).json({ error: 'Invalid consultation status' });
     }
 
-    // Allow other status changes through proper API
-    const consultation = await prisma.consultation.update({
+    const consultation = await prisma.consultation.findUnique({
+      where: { consultationId }
+    });
+
+    if (!consultation) {
+      return res.status(404).json({ error: 'Consultation not found' });
+    }
+
+    const isParticipant =
+      (userRole === 'CLINIC' && consultation.clinicId === userId) ||
+      (userRole === 'DOCTOR' && consultation.doctorId === userId);
+
+    if (!isParticipant) {
+      return res.status(403).json({ error: 'Not authorized to update this consultation' });
+    }
+
+    const updated = await prisma.consultation.update({
       where: { consultationId },
       data: { status }
     });
 
-    res.json(consultation);
+    res.json(updated);
   } catch (error: any) {
     res.status(500).json({ error: 'Failed to update status', message: error.message });
   }
@@ -167,37 +187,28 @@ router.post('/webhook', async (req, res) => {
   try {
     const event = req.body;
 
-    // Verify webhook signature in production
-    // const signature = req.headers['livekit-webhook-signature'];
-    // if (!verifyWebhookSignature(signature, req.body)) {
-    //   return res.status(401).json({ error: 'Invalid webhook signature' });
-    // }
+    // TODO: Verify webhook signature in production before processing events.
+    // LiveKit signs webhook requests; signature verification should be enabled
+    // once LIVEKIT_WEBHOOK_SECRET is configured.
 
-    // Handle room started event
     if (event.event === 'room_started') {
       const roomName = event.room.name;
       const consultationId = roomName.replace('consultation-', '');
-      
+
       await prisma.consultation.update({
         where: { consultationId },
         data: { status: 'IN_PROGRESS', startedAt: new Date() }
       });
     }
 
-    // Handle room ended event
     if (event.event === 'room_finished') {
       const roomName = event.room.name;
       const consultationId = roomName.replace('consultation-', '');
-      
+
       await prisma.consultation.update({
         where: { consultationId },
         data: { status: 'COMPLETED', completedAt: new Date() }
       });
-    }
-
-    // Handle participant joined/left events for presence tracking
-    if (event.event === 'participant_joined' || event.event === 'participant_left') {
-      // Update presence tracking
     }
 
     res.json({ received: true });

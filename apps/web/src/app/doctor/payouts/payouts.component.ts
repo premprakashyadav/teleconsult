@@ -58,7 +58,7 @@ import { wallet, card, checkmarkCircle, arrowUp } from 'ionicons/icons';
                 </ion-item>
                 <ion-item>
                   <ion-label position="floating">IFSC Code</ion-label>
-                  <ion-input type="text" formControlName="ifscCode" uppercase></ion-input>
+                  <ion-input type="text" formControlName="ifscCode" (ionInput)="formatIfsc($event)"></ion-input>
                 </ion-item>
                 <ion-item>
                   <ion-label position="floating">Account Holder Name</ion-label>
@@ -113,7 +113,7 @@ import { wallet, card, checkmarkCircle, arrowUp } from 'ionicons/icons';
             <p class="withdrawal-hint" *ngIf="withdrawalAmount > availableBalance">
               Amount exceeds your available balance.
             </p>
-            <ion-button expand="block" [disabled]="!withdrawalAmount || withdrawalAmount > availableBalance">
+            <ion-button expand="block" [disabled]="!withdrawalAmount || withdrawalAmount > availableBalance" (click)="requestWithdrawal()">
               <ion-icon slot="start" name="arrow-up"></ion-icon>
               Withdraw ₹{{ withdrawalAmount || 0 }}
             </ion-button>
@@ -233,7 +233,45 @@ export class PayoutsComponent {
     addIcons({ wallet, card, checkmarkCircle, arrowUp });
   }
 
-  addPayoutAccount() {
-    console.log('Add payout account:', this.payoutForm.value);
+  formatIfsc(event: Event): void {
+    const input = event as CustomEvent<{ value?: string }>;
+    const value = input.detail?.value;
+    if (value) {
+      this.payoutForm.get('ifscCode')?.setValue(value.toUpperCase(), { emitEvent: false });
+    }
+  }
+
+  addPayoutAccount(): void {
+    if (this.payoutForm.invalid) {
+      return;
+    }
+
+    const value = this.payoutForm.value;
+    const details = value.accountType === 'UPI'
+      ? value.upiId
+      : `${value.accountNumber} • IFSC ${value.ifscCode}`;
+
+    this.payoutAccounts.unshift({
+      type: value.accountType,
+      details,
+      isPrimary: this.payoutAccounts.length === 0,
+      verified: false
+    });
+
+    this.payoutForm.reset({ accountType: 'UPI' });
+  }
+
+  requestWithdrawal(): void {
+    const amount = Number(this.withdrawalAmount);
+    if (!amount || amount <= 0 || amount > this.availableBalance) {
+      return;
+    }
+
+    this.transactions.unshift({
+      description: 'Withdrawal request (pending verification)',
+      amount,
+      date: new Date().toLocaleString()
+    });
+    this.withdrawalAmount = 0;
   }
 }

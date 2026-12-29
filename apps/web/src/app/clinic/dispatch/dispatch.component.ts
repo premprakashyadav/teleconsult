@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, FormsModule, Validators } from '@angular/forms';
 import { IonContent, IonHeader, IonToolbar, IonTitle, IonCard, IonCardHeader, IonCardTitle, IonCardContent, IonButton, IonItem, IonLabel, IonInput, IonTextarea, IonSelect, IonSelectOption, IonIcon, IonGrid, IonRow, IonCol, IonChip, IonRadioGroup, IonRadio, IonCheckbox } from '@ionic/angular';
@@ -45,7 +45,7 @@ export interface PatientData {
         <div class="wizard-steps">
           <button type="button" class="wizard-step" *ngFor="let label of wizardLabels; let i = index"
                   [class.active]="currentStep === i + 1" [class.completed]="isStepCompleted(i + 1)"
-                  (click)="goToStep(i + 1)">
+                  [disabled]="!canGoToStep(i + 1)" (click)="goToStep(i + 1)">
             <span class="wizard-dot">
               <ion-icon *ngIf="isStepCompleted(i + 1)" name="checkmark-circle"></ion-icon>
               <span *ngIf="!isStepCompleted(i + 1)">{{ i + 1 }}</span>
@@ -149,7 +149,7 @@ export interface PatientData {
             </ion-card>
 
             <div class="step-actions">
-              <ion-button expand="block" (click)="nextStep()" [disabled]="!intakeForm.valid">
+              <ion-button expand="block" (click)="nextStep()" [disabled]="!canGoToStep(2)">
                 Next: Select Doctor
                 <ion-icon slot="end" name="arrow-forward"></ion-icon>
               </ion-button>
@@ -198,7 +198,7 @@ export interface PatientData {
                 <ion-icon slot="start" name="arrow-back"></ion-icon>
                 Back
               </ion-button>
-              <ion-button expand="block" (click)="nextStep()" [disabled]="!selectedDoctorId">
+              <ion-button expand="block" (click)="nextStep()" [disabled]="!canGoToStep(3)">
                 Next: Preview
                 <ion-icon slot="end" name="arrow-forward"></ion-icon>
               </ion-button>
@@ -558,6 +558,7 @@ export class DispatchComponent {
   isSending = false;
   consultationId = '';
   attachments: string[] = [];
+  private assignedFollowupNumber = 0;
 
   intakeForm: FormGroup;
   availableDoctors: Doctor[] = [
@@ -590,7 +591,7 @@ export class DispatchComponent {
     }
   ];
 
-  constructor(private fb: FormBuilder) {
+  constructor(private fb: FormBuilder, private cdr: ChangeDetectorRef) {
     this.intakeForm = this.fb.group({
       patientName: ['', [Validators.required, Validators.minLength(2)]],
       age: ['', [Validators.required, Validators.min(0), Validators.max(120)]],
@@ -605,10 +606,11 @@ export class DispatchComponent {
 
     this.intakeForm.get('isFollowup')?.valueChanges.subscribe(isFollowup => {
       if (isFollowup) {
-        this.intakeForm.patchValue({ followupNumber: this.getNextFollowupNumber() });
+        this.intakeForm.patchValue({ followupNumber: this.nextFollowupNumber() });
       } else {
         this.intakeForm.patchValue({ followupNumber: '', previousConsultationId: '' });
       }
+      this.cdr.markForCheck();
     });
 
     addIcons({ documentText, medical, checkmarkCircle, send, camera, arrowBack, arrowForward, close, star, cash });
@@ -631,8 +633,11 @@ export class DispatchComponent {
     return this.consultationFee + this.platformFee;
   }
 
-  getNextFollowupNumber(): number {
-    return Math.floor(Math.random() * 10) + 1;
+  private nextFollowupNumber(): number {
+    if (!this.assignedFollowupNumber) {
+      this.assignedFollowupNumber = 1;
+    }
+    return this.assignedFollowupNumber;
   }
 
   uploadAttachment() {
@@ -644,41 +649,86 @@ export class DispatchComponent {
     this.attachments = this.attachments.filter(f => f !== file);
   }
 
+  private completedSteps = new Set<number>();
+
   isStepCompleted(step: number): boolean {
-    return this.currentStep > step;
+    return this.completedSteps.has(step);
+  }
+
+  private isCurrentStepValid(): boolean {
+    if (this.currentStep === 1) {
+      const followupRequiresPreviousId = this.intakeForm.value.isFollowup && !this.intakeForm.value.previousConsultationId;
+      return this.intakeForm.valid && !followupRequiresPreviousId;
+    }
+
+    if (this.currentStep === 2) {
+      return !!this.selectedDoctorId;
+    }
+
+    return this.currentStep === 3;
+  }
+
+  canGoToStep(step: number): boolean {
+    if (step === this.currentStep) {
+      return true;
+    }
+
+    if (step < this.currentStep) {
+      return true;
+    }
+
+    return step === this.currentStep + 1 && step <= 3 && this.isCurrentStepValid();
   }
 
   goToStep(step: number) {
-    if (step < this.currentStep || (step === this.currentStep + 1 && step <= 3)) {
+    if (this.canGoToStep(step)) {
       this.currentStep = step;
+      this.cdr.markForCheck();
     }
   }
 
   nextStep() {
-    if (this.currentStep < 4) {
+    if (this.currentStep < 4 && this.isCurrentStepValid()) {
+      this.completedSteps.add(this.currentStep);
       this.currentStep++;
+      this.cdr.markForCheck();
     }
   }
 
   prevStep() {
     if (this.currentStep > 1) {
       this.currentStep--;
+      this.cdr.markForCheck();
     }
   }
 
   confirmAndSend() {
+    if (!this.intakeForm.valid || !this.selectedDoctorId) {
+      return;
+    }
+
     this.isSending = true;
+    this.cdr.markForCheck();
+
     setTimeout(() => {
       this.consultationId = `CONS-${Date.now()}`;
+      this.completedSteps.add(3);
       this.isSending = false;
       this.currentStep = 4;
+      this.cdr.markForCheck();
     }, 1500);
   }
 
   startNewDispatch() {
     this.currentStep = 1;
     this.selectedDoctorId = '';
-    this.intakeForm.reset();
+    this.consultationId = '';
+    this.isSending = false;
     this.attachments = [];
+    this.assignedFollowupNumber = 0;
+    this.completedSteps.clear();
+    this.intakeForm.reset();
+    this.intakeForm.patchValue({ isFollowup: false });
+    this.cdr.markForCheck();
   }
 }

@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterModule } from '@angular/router';
@@ -315,7 +315,8 @@ export class ForgotPasswordComponent {
   constructor(
     private fb: FormBuilder,
     private authService: AuthService,
-    private router: Router
+    private router: Router,
+    private cdr: ChangeDetectorRef
   ) {
     addIcons({ medkit, mailOutline, arrowBack, shieldCheckmark });
     this.forgotForm = this.fb.group({
@@ -332,11 +333,13 @@ export class ForgotPasswordComponent {
         next: () => {
           this.isLoading = false;
           this.showSuccess = true;
+          this.cdr.markForCheck();
         },
         error: (error) => {
           this.isLoading = false;
-          this.errorMessage = error.message || 'Failed to send reset link. Please try again.';
+          this.errorMessage = error.error?.error || error.error?.message || 'Failed to send reset link. Please try again.';
           this.showError = true;
+          this.cdr.markForCheck();
         }
       });
     }

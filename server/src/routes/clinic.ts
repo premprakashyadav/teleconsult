@@ -1,15 +1,23 @@
-import { Router } from 'express';
+import { randomUUID } from 'crypto';
+import { Request, Response, Router } from 'express';
 import { PrismaClient } from '@prisma/client';
-import { z } from 'zod';
+import { requireAuth, requireRole } from '../middleware/auth';
 
 const router = Router();
 const prisma = new PrismaClient();
 
+class InsufficientBalanceError extends Error {
+  constructor(public required: number, public available: number) {
+    super('Insufficient wallet balance');
+  }
+}
+
+const clinicOnly = [requireAuth, requireRole('CLINIC')];
+
 // Create consultation (dispatch)
-router.post('/dispatch', async (req, res) => {
+router.post('/dispatch', clinicOnly, async (req: Request, res: Response) => {
   try {
     const {
-      clinicId,
       patientName,
       patientAge,
       patientGender,
@@ -25,82 +33,89 @@ router.post('/dispatch', async (req, res) => {
       aiExtractedData
     } = req.body;
 
+    const clinicId = req.user!.userId;
     const consultationFee = req.body.consultationFee || 500;
     const platformFee = Math.round(consultationFee * 0.1);
     const totalFee = consultationFee + platformFee;
+    const consultationId = `CONS-${randomUUID()}`;
 
-    // Check wallet balance
-    const clinic = await prisma.user.findUnique({
-      where: { id: clinicId }
-    });
-
-    if (!clinic || clinic.walletBalance < totalFee) {
-      return res.status(400).json({ 
-        error: 'Insufficient wallet balance',
-        required: totalFee,
-        available: clinic?.walletBalance || 0
+    const consultation = await prisma.$transaction(async (tx) => {
+      const clinic = await tx.user.findUnique({
+        where: { id: clinicId }
       });
-    }
 
-    // Generate consultation ID
-    const consultationId = `CONS-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-
-    // Create consultation
-    const consultation = await prisma.consultation.create({
-      data: {
-        consultationId,
-        patientName,
-        patientAge,
-        patientGender,
-        patientPhone,
-        symptoms,
-        medicalHistory,
-        type: isFollowup ? 'FOLLOWUP' : 'INITIAL',
-        followupNumber: isFollowup ? followupNumber : null,
-        previousConsultationId: isFollowup ? previousConsultationId : null,
-        status: 'PENDING',
-        consultationFee,
-        platformFee,
-        totalFee,
-        attachments: attachments || [],
-        aiExtractedData,
-        clinicId,
-        doctorId
+      if (!clinic || clinic.walletBalance < totalFee) {
+        throw new InsufficientBalanceError(totalFee, clinic?.walletBalance || 0);
       }
-    });
 
-    // Deduct from wallet
-    await prisma.user.update({
-      where: { id: clinicId },
-      data: {
-        walletBalance: {
-          decrement: totalFee
+      const created = await tx.consultation.create({
+        data: {
+          consultationId,
+          patientName,
+          patientAge,
+          patientGender,
+          patientPhone,
+          symptoms,
+          medicalHistory,
+          type: isFollowup ? 'FOLLOWUP' : 'INITIAL',
+          followupNumber: isFollowup ? followupNumber : null,
+          previousConsultationId: isFollowup ? previousConsultationId : null,
+          status: 'PENDING',
+          consultationFee,
+          platformFee,
+          totalFee,
+          attachments: attachments || [],
+          aiExtractedData,
+          clinicId,
+          doctorId
         }
-      }
-    });
+      });
 
-    // Create held transaction
-    await prisma.transaction.create({
-      data: {
-        amount: totalFee,
-        status: 'HELD',
-        gateway: 'WALLET',
-        gatewayOrderId: consultationId,
-        consultationId: consultation.id,
-        clinicId
-      }
+      await tx.user.update({
+        where: { id: clinicId },
+        data: {
+          walletBalance: {
+            decrement: totalFee
+          }
+        }
+      });
+
+      await tx.transaction.create({
+        data: {
+          amount: totalFee,
+          status: 'HELD',
+          gateway: 'WALLET',
+          gatewayOrderId: consultationId,
+          consultationId: created.id,
+          clinicId
+        }
+      });
+
+      return created;
     });
 
     res.status(201).json(consultation);
   } catch (error: any) {
+    if (error instanceof InsufficientBalanceError) {
+      return res.status(400).json({
+        error: error.message,
+        required: error.required,
+        available: error.available
+      });
+    }
     res.status(500).json({ error: 'Failed to create consultation', message: error.message });
   }
 });
 
 // Get clinic consultations
-router.get('/consultations/:clinicId', async (req, res) => {
+router.get('/consultations/:clinicId', clinicOnly, async (req: Request, res: Response) => {
   try {
     const { clinicId } = req.params;
+
+    if (req.user!.userId !== clinicId) {
+      return res.status(403).json({ error: 'Cannot access another clinic\'s consultations' });
+    }
+
     const consultations = await prisma.consultation.findMany({
       where: { clinicId },
       include: { doctor: true },
@@ -114,9 +129,14 @@ router.get('/consultations/:clinicId', async (req, res) => {
 });
 
 // Get clinic wallet balance
-router.get('/wallet/:clinicId', async (req, res) => {
+router.get('/wallet/:clinicId', clinicOnly, async (req: Request, res: Response) => {
   try {
     const { clinicId } = req.params;
+
+    if (req.user!.userId !== clinicId) {
+      return res.status(403).json({ error: 'Cannot access another clinic\'s wallet' });
+    }
+
     const clinic = await prisma.user.findUnique({
       where: { id: clinicId },
       select: { walletBalance: true }

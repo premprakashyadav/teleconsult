@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
@@ -358,7 +358,8 @@ export class ResetPasswordComponent {
     private fb: FormBuilder,
     private authService: AuthService,
     private router: Router,
-    private route: ActivatedRoute
+    private route: ActivatedRoute,
+    private cdr: ChangeDetectorRef
   ) {
     addIcons({ medkit, lockClosed, checkmarkCircle, arrowBack });
     this.resetForm = this.fb.group({
@@ -368,6 +369,7 @@ export class ResetPasswordComponent {
 
     this.route.queryParams.subscribe(params => {
       this.token = params['token'] || '';
+      this.cdr.markForCheck();
     });
   }
 
@@ -385,14 +387,16 @@ export class ResetPasswordComponent {
         next: () => {
           this.isLoading = false;
           this.showSuccess = true;
+          this.cdr.markForCheck();
           setTimeout(() => {
-            this.router.navigate(['/auth/login']);
+            this.router.navigateByUrl('/auth/login');
           }, 3000);
         },
         error: (error) => {
           this.isLoading = false;
-          this.errorMessage = error.message || 'Failed to reset password. The link may have expired.';
+          this.errorMessage = error.error?.error || error.error?.message || 'Failed to reset password. The link may have expired.';
           this.showError = true;
+          this.cdr.markForCheck();
         }
       });
     }

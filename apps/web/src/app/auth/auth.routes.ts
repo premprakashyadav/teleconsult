@@ -21,5 +21,13 @@ export const AUTH_ROUTES: Routes = [
   {
     path: 'reset-password',
     loadComponent: () => import('./reset-password/reset-password.component').then(m => m.ResetPasswordComponent)
+  },
+  {
+    path: 'mfa-setup',
+    loadComponent: () => import('./mfa-setup/mfa-setup.component').then(m => m.MfaSetupComponent)
+  },
+  {
+    path: 'mfa-verify',
+    loadComponent: () => import('./mfa-verify/mfa-verify.component').then(m => m.MfaVerifyComponent)
   }
 ];

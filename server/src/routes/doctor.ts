@@ -1,17 +1,25 @@
-import { Router } from 'express';
+import { Response, Router } from 'express';
 import { PrismaClient } from '@prisma/client';
+import { AuthenticatedRequest, requireAuth, requireRole } from '../middleware/auth';
 
 const router = Router();
 const prisma = new PrismaClient();
 
+const doctorOnly = [requireAuth, requireRole('DOCTOR')];
+
 // Get pending consultations for doctor
-router.get('/pending/:doctorId', async (req, res) => {
+router.get('/pending/:doctorId', doctorOnly, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const { doctorId } = req.params;
+
+    if (req.user!.userId !== doctorId) {
+      return res.status(403).json({ error: 'Cannot access another doctor\'s consultations' });
+    }
+
     const consultations = await prisma.consultation.findMany({
       where: {
         status: 'PENDING',
-        doctorId: null // Or doctor's specialization match
+        doctorId: null
       },
       include: { clinic: true },
       orderBy: { initiatedAt: 'desc' }
@@ -24,11 +32,28 @@ router.get('/pending/:doctorId', async (req, res) => {
 });
 
 // Accept consultation
-router.post('/accept', async (req, res) => {
+router.post('/accept', doctorOnly, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const { consultationId, doctorId } = req.body;
+    const { consultationId } = req.body;
+    const doctorId = req.user!.userId;
 
-    const consultation = await prisma.consultation.update({
+    const consultation = await prisma.consultation.findUnique({
+      where: { consultationId }
+    });
+
+    if (!consultation) {
+      return res.status(404).json({ error: 'Consultation not found' });
+    }
+
+    if (consultation.status !== 'PENDING') {
+      return res.status(400).json({ error: 'Consultation is not pending' });
+    }
+
+    if (consultation.doctorId && consultation.doctorId !== doctorId) {
+      return res.status(409).json({ error: 'Consultation already assigned' });
+    }
+
+    const updated = await prisma.consultation.update({
       where: { consultationId },
       data: {
         doctorId,
@@ -38,19 +63,21 @@ router.post('/accept', async (req, res) => {
       include: { clinic: true }
     });
 
-    // Trigger Razorpay transfer with on_hold: true
-    // This would be done via payment service
-
-    res.json(consultation);
+    res.json(updated);
   } catch (error: any) {
     res.status(500).json({ error: 'Failed to accept consultation', message: error.message });
   }
 });
 
 // Get doctor's consultations
-router.get('/consultations/:doctorId', async (req, res) => {
+router.get('/consultations/:doctorId', doctorOnly, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const { doctorId } = req.params;
+
+    if (req.user!.userId !== doctorId) {
+      return res.status(403).json({ error: 'Cannot access another doctor\'s consultations' });
+    }
+
     const consultations = await prisma.consultation.findMany({
       where: { doctorId },
       include: { clinic: true },
@@ -64,9 +91,9 @@ router.get('/consultations/:doctorId', async (req, res) => {
 });
 
 // Add payout account
-router.post('/payout-account', async (req, res) => {
+router.post('/payout-account', doctorOnly, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const { doctorId, type, upiId, accountNumber, ifscCode, accountHolderName, beneficiaryName } = req.body;
+    const { type, upiId, accountNumber, ifscCode, accountHolderName, beneficiaryName } = req.body;
 
     const account = await prisma.payoutAccount.create({
       data: {
@@ -76,7 +103,7 @@ router.post('/payout-account', async (req, res) => {
         ifscCode,
         accountHolderName,
         beneficiaryName,
-        doctorId
+        doctorId: req.user!.userId
       }
     });
 
@@ -87,9 +114,14 @@ router.post('/payout-account', async (req, res) => {
 });
 
 // Get payout accounts
-router.get('/payout-accounts/:doctorId', async (req, res) => {
+router.get('/payout-accounts/:doctorId', doctorOnly, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const { doctorId } = req.params;
+
+    if (req.user!.userId !== doctorId) {
+      return res.status(403).json({ error: 'Cannot access another doctor\'s payout accounts' });
+    }
+
     const accounts = await prisma.payoutAccount.findMany({
       where: { doctorId }
     });

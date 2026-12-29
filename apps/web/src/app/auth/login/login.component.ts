@@ -1,11 +1,11 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterModule } from '@angular/router';
 import { IonContent, IonHeader, IonToolbar, IonTitle, IonItem, IonLabel, IonInput, IonButton, IonLoading, IonToast, IonIcon } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { medkit, shieldCheckmark, lockClosed, star, arrowBack } from 'ionicons/icons';
-import { AuthService } from '../../services/auth.service';
+import { AuthService, isMfaChallenge } from '../../services/auth.service';
 
 @Component({
   selector: 'app-login',
@@ -388,7 +388,8 @@ export class LoginComponent {
   constructor(
     private fb: FormBuilder,
     private authService: AuthService,
-    private router: Router
+    private router: Router,
+    private cdr: ChangeDetectorRef
   ) {
     addIcons({ medkit, shieldCheckmark, lockClosed, star, arrowBack });
     this.loginForm = this.fb.group({
@@ -405,12 +406,22 @@ export class LoginComponent {
       this.authService.login(email, password).subscribe({
         next: (response) => {
           this.isLoading = false;
+          this.cdr.markForCheck();
+
+          if (isMfaChallenge(response)) {
+            this.router.navigate(['/auth/mfa-verify'], {
+              state: { mfaToken: response.mfaToken, user: response.user }
+            });
+            return;
+          }
+
           this.redirectBasedOnRole(response.user.role);
         },
         error: (error) => {
           this.isLoading = false;
-          this.errorMessage = error.message || 'Login failed. Please try again.';
+          this.errorMessage = error.error?.error || error.error?.message || 'Login failed. Please try again.';
           this.showError = true;
+          this.cdr.markForCheck();
         }
       });
     }

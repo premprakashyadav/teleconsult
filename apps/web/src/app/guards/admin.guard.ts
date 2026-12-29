@@ -3,26 +3,25 @@ import { CanActivateFn, Router } from '@angular/router';
 import { AuthService } from '../services/auth.service';
 
 export function adminGuard(): CanActivateFn {
-  return () => {
+  return async () => {
     const authService = inject(AuthService);
     const router = inject(Router);
 
+    await authService.whenReady();
+
     if (!authService.isAuthenticated()) {
-      router.navigate(['/auth/login']);
-      return false;
+      return router.createUrlTree(['/auth/login']);
     }
 
     const user = authService.getCurrentUser();
-    if (user?.role === 'ADMIN') {
-      if (user.mfaEnabled) {
-        return true;
-      } else {
-        router.navigate(['/auth/mfa-setup']);
-        return false;
-      }
+    if (user?.role !== 'ADMIN') {
+      return router.createUrlTree(['/']);
     }
 
-    router.navigate(['/']);
-    return false;
+    if (user.mfaEnabled) {
+      return true;
+    }
+
+    return router.createUrlTree(['/auth/mfa-setup']);
   };
 }

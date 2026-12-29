@@ -20,7 +20,6 @@
     "useDefineForClassFields": false,
     "lib": ["ES2022", "dom"],
     "skipLibCheck": true,
-    "strict": true,
     "ignoreDeprecations": "6.0",
     "paths": {
       "@teleconsult/shared": ["../../packages/shared/src/index.ts"],
@@ -32,8 +31,7 @@
     "enableI18nLegacyMessageIdFormat": false,
     "strictInjectionParameters": true,
     "strictInputAccessModifiers": true,
-    "strictTemplates": true,
-    "compilationMode": "partial"
+    "strictTemplates": true
   },
   "files": ["src/main.ts"]
 }

@@ -1,14 +1,14 @@
 import { Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { IonContent, IonHeader, IonToolbar, IonTitle, IonCard, IonCardContent, IonSegment, IonSegmentButton, IonLabel, IonButton, IonIcon } from '@ionic/angular';
+import { IonContent, IonHeader, IonToolbar, IonTitle, IonCard, IonCardContent, IonSegment, IonSegmentButton, IonLabel, IonButton, IonIcon, IonToast } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { videocam, checkmarkCircle, close, time, documentText, cash } from 'ionicons/icons';
 
 @Component({
   selector: 'app-consultations',
   standalone: true,
-  imports: [CommonModule, FormsModule, IonContent, IonHeader, IonToolbar, IonTitle, IonCard, IonCardContent, IonSegment, IonSegmentButton, IonLabel, IonButton, IonIcon],
+  imports: [CommonModule, FormsModule, IonContent, IonHeader, IonToolbar, IonTitle, IonCard, IonCardContent, IonSegment, IonSegmentButton, IonLabel, IonButton, IonIcon, IonToast],
   template: `
     <ion-content [fullscreen]="true">
       <ion-header collapse="condense">
@@ -152,6 +152,7 @@ import { videocam, checkmarkCircle, close, time, documentText, cash } from 'ioni
           </div>
         </div>
       </div>
+      <ion-toast [isOpen]="showToast" [message]="toastMessage" duration="2500" (didDismiss)="showToast = false"></ion-toast>
     </ion-content>
   `,
   styles: [`
@@ -211,6 +212,8 @@ import { videocam, checkmarkCircle, close, time, documentText, cash } from 'ioni
 })
 export class ConsultationsComponent {
   selectedSegment = 'pending';
+  showToast = false;
+  toastMessage = '';
   pendingConsultations = [
     {
       id: '1',
@@ -254,15 +257,35 @@ export class ConsultationsComponent {
     addIcons({ videocam, checkmarkCircle, close, time, documentText, cash });
   }
 
-  acceptConsultation(id: string) {
-    console.log('Accept consultation:', id);
+  acceptConsultation(id: string): void {
+    const consultation = this.pendingConsultations.find(item => item.id === id);
+    if (!consultation) {
+      return;
+    }
+
+    this.pendingConsultations = this.pendingConsultations.filter(item => item.id !== id);
+    this.activeConsultations = [
+      ...this.activeConsultations,
+      {
+        id: consultation.id,
+        patientName: consultation.patientName,
+        clinicName: consultation.clinicName
+      }
+    ];
+    this.selectedSegment = 'active';
   }
 
-  rejectConsultation(id: string) {
-    console.log('Reject consultation:', id);
+  rejectConsultation(id: string): void {
+    this.pendingConsultations = this.pendingConsultations.filter(item => item.id !== id);
   }
 
-  joinConsultation(id: string) {
-    console.log('Join consultation:', id);
+  joinConsultation(id: string): void {
+    const consultation = this.activeConsultations.find(item => item.id === id);
+    if (!consultation) {
+      return;
+    }
+
+    this.toastMessage = 'Video call integration is not configured yet.';
+    this.showToast = true;
   }
 }

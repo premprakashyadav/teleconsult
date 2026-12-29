@@ -1,5 +1,6 @@
 import { Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { Router } from '@angular/router';
 import { IonContent, IonHeader, IonToolbar, IonTitle, IonIcon } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { people, medkit, business, cash, time, checkmarkCircle, chevronForward } from 'ionicons/icons';
@@ -232,11 +233,11 @@ export class AdminDashboardComponent {
     pendingClinics: 5
   };
 
-  constructor() {
+  constructor(private router: Router) {
     addIcons({ people, medkit, business, cash, time, checkmarkCircle, chevronForward });
   }
 
-  navigateTo(route: string) {
-    console.log('Navigate to:', route);
+  navigateTo(route: string): void {
+    this.router.navigateByUrl(`/admin/${route}`);
   }
 }

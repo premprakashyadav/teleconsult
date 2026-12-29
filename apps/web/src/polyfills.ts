@@ -1,2 +1,1 @@
-// Zone.js is required for Angular but we'll use zoneless mode
-import 'zone.js';
+// Angular 22 runs in zoneless mode by default; no Zone.js polyfill is required.

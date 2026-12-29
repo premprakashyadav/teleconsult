@@ -1,6 +1,6 @@
 import { Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { IonContent, IonHeader, IonToolbar, IonTitle, IonSearchbar, IonSegment, IonSegmentButton, IonLabel, IonButton, IonIcon } from '@ionic/angular';
+import { IonContent, IonHeader, IonToolbar, IonTitle, IonSearchbar, IonSegment, IonSegmentButton, IonLabel, IonButton, IonIcon, IonToast } from '@ionic/angular';
 import { FormsModule } from '@angular/forms';
 import { addIcons } from 'ionicons';
 import { checkmark, close, medical, business } from 'ionicons/icons';
@@ -8,7 +8,7 @@ import { checkmark, close, medical, business } from 'ionicons/icons';
 @Component({
   selector: 'app-approvals',
   standalone: true,
-  imports: [CommonModule, FormsModule, IonContent, IonHeader, IonToolbar, IonTitle, IonSearchbar, IonSegment, IonSegmentButton, IonLabel, IonButton, IonIcon],
+  imports: [CommonModule, FormsModule, IonContent, IonHeader, IonToolbar, IonTitle, IonSearchbar, IonSegment, IonSegmentButton, IonLabel, IonButton, IonIcon, IonToast],
   template: `
     <ion-content [fullscreen]="true">
       <ion-header collapse="condense">
@@ -37,7 +37,7 @@ import { checkmark, close, medical, business } from 'ionicons/icons';
 
         <div [ngSwitch]="selectedSegment">
           <div *ngSwitchCase="'doctors'">
-            <div *ngFor="let doctor of pendingDoctors" class="panel approval-card">
+            <div *ngFor="let doctor of filteredDoctors" class="panel approval-card">
               <div class="approval-card-header">
                 <div class="applicant">
                   <div class="item-icon tint-primary">
@@ -79,10 +79,14 @@ import { checkmark, close, medical, business } from 'ionicons/icons';
                 </ion-button>
               </div>
             </div>
+            <div class="empty-state" *ngIf="filteredDoctors.length === 0">
+              <ion-icon name="medical"></ion-icon>
+              <p>No doctor applications match your search.</p>
+            </div>
           </div>
 
           <div *ngSwitchCase="'clinics'">
-            <div *ngFor="let clinic of pendingClinics" class="panel approval-card">
+            <div *ngFor="let clinic of filteredClinics" class="panel approval-card">
               <div class="approval-card-header">
                 <div class="applicant">
                   <div class="item-icon tint-secondary">
@@ -124,8 +128,13 @@ import { checkmark, close, medical, business } from 'ionicons/icons';
                 </ion-button>
               </div>
             </div>
+            <div class="empty-state" *ngIf="filteredClinics.length === 0">
+              <ion-icon name="business"></ion-icon>
+              <p>No clinic applications match your search.</p>
+            </div>
           </div>
         </div>
+        <ion-toast [isOpen]="showToast" [message]="toastMessage" duration="2500" color="success" (didDismiss)="showToast = false"></ion-toast>
       </div>
     </ion-content>
   `,
@@ -229,6 +238,8 @@ import { checkmark, close, medical, business } from 'ionicons/icons';
 export class ApprovalsComponent {
   selectedSegment = 'doctors';
   searchQuery = '';
+  showToast = false;
+  toastMessage = '';
   pendingDoctors = [
     { id: '1', name: 'Dr. Rajesh Kumar', registrationNumber: 'SMC-12345', yearOfRegistration: '2018', stateCouncil: 'Maharashtra Medical Council', email: 'rajesh.kumar@email.com', phone: '+91 98765 43210' },
     { id: '2', name: 'Dr. Priya Sharma', registrationNumber: 'DMC-67890', yearOfRegistration: '2019', stateCouncil: 'Delhi Medical Council', email: 'priya.sharma@email.com', phone: '+91 87654 32109' }
@@ -237,23 +248,55 @@ export class ApprovalsComponent {
     { id: '1', name: 'City Care Clinic', address: '123 Main Street, Mumbai', contactPerson: 'Amit Patel', email: 'citycare@email.com', phone: '+91 76543 21098', documentsCount: 3 }
   ];
 
+  get filteredDoctors() {
+    const query = this.searchQuery.trim().toLowerCase();
+    if (!query) {
+      return this.pendingDoctors;
+    }
+
+    return this.pendingDoctors.filter(doctor =>
+      [doctor.name, doctor.email, doctor.registrationNumber, doctor.stateCouncil]
+        .some(value => value.toLowerCase().includes(query))
+    );
+  }
+
+  get filteredClinics() {
+    const query = this.searchQuery.trim().toLowerCase();
+    if (!query) {
+      return this.pendingClinics;
+    }
+
+    return this.pendingClinics.filter(clinic =>
+      [clinic.name, clinic.address, clinic.contactPerson, clinic.email]
+        .some(value => value.toLowerCase().includes(query))
+    );
+  }
+
   constructor() {
     addIcons({ checkmark, close, medical, business });
   }
 
-  approveDoctor(id: string) {
-    console.log('Approve doctor:', id);
+  approveDoctor(id: string): void {
+    this.pendingDoctors = this.pendingDoctors.filter(doctor => doctor.id !== id);
+    this.toastMessage = 'Doctor approved';
+    this.showToast = true;
   }
 
-  rejectDoctor(id: string) {
-    console.log('Reject doctor:', id);
+  rejectDoctor(id: string): void {
+    this.pendingDoctors = this.pendingDoctors.filter(doctor => doctor.id !== id);
+    this.toastMessage = 'Doctor application rejected';
+    this.showToast = true;
   }
 
-  approveClinic(id: string) {
-    console.log('Approve clinic:', id);
+  approveClinic(id: string): void {
+    this.pendingClinics = this.pendingClinics.filter(clinic => clinic.id !== id);
+    this.toastMessage = 'Clinic approved';
+    this.showToast = true;
   }
 
-  rejectClinic(id: string) {
-    console.log('Reject clinic:', id);
+  rejectClinic(id: string): void {
+    this.pendingClinics = this.pendingClinics.filter(clinic => clinic.id !== id);
+    this.toastMessage = 'Clinic application rejected';
+    this.showToast = true;
   }
 }

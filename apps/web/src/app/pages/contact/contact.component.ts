@@ -224,7 +224,6 @@ export class ContactComponent {
 
   submit() {
     if (this.contactForm.valid) {
-      console.log('Form submitted:', this.contactForm.value);
       this.showToast = true;
       this.contactForm.reset();
     }
